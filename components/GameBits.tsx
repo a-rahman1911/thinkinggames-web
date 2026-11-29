@@ -10,21 +10,13 @@ const hasAsset = (img?: SanityImage | null): img is SanityImage => !!(img as { a
 /**
  * A game's card picture: a square `w` CSS pixels wide, requested at 2x. It is the icon if the game has one,
  * otherwise the 16:10 image cropped to a square around its hotspot.
- * Lazy, except with `priority` (round 19): the few pictures on screen when the page opens load first.
  */
-export function GameImage({ image, icon, w, priority }: { image?: SanityImage | null; icon?: SanityImage | null; w: number; priority?: boolean }) {
+export function GameImage({ image, icon, w }: { image?: SanityImage | null; icon?: SanityImage | null; w: number }) {
   const picture = hasAsset(icon) ? icon : image
   return (
     <div className="thumb">
       {picture && (
-        <img
-          src={urlFor(picture).width(w * 2).height(w * 2).fit('crop').url()}
-          alt={picture.alt || ''}
-          width={w}
-          height={w}
-          loading={priority ? 'eager' : 'lazy'}
-          fetchPriority={priority ? 'high' : undefined}
-        />
+        <img src={urlFor(picture).width(w * 2).height(w * 2).fit('crop').url()} alt={picture.alt || ''} width={w} height={w} loading="lazy" />
       )}
     </div>
   )
@@ -74,24 +66,14 @@ export function Skills({ skills }: { skills?: { title: string }[] | null }) {
 /**
  * A game as the Parents library shows it. The library and the Game block of an Ideas article both render
  * this one component, so the two cannot drift apart. `save` is the library's Save button, when it has one.
- * `where` is the card's place, for the `card_clicked` event. `priority` loads its picture first (round 19).
+ * `where` is the card's place, for the `card_clicked` event.
  */
-export function ParentGameCard({
-  game: g,
-  save,
-  where,
-  priority,
-}: {
-  game: AudienceGame
-  save?: React.ReactNode
-  where: CardWhere
-  priority?: boolean
-}) {
+export function ParentGameCard({ game: g, save, where }: { game: AudienceGame; save?: React.ReactNode; where: CardWhere }) {
   const play = <GameLink game={g} className="btn-play" label="Play" where={where} />
   return (
     <article className="card">
       <div className="card-top">
-        <GameImage image={g.image} icon={g.icon} w={120} priority={priority} />
+        <GameImage image={g.image} icon={g.icon} w={120} />
         <div className="card-text">
           <h3>{g.name}</h3>
           <GameSite game={g} />
@@ -119,26 +101,14 @@ export function ParentGameCard({
 /**
  * A game as the Teachers page shows it, in a moment and in search results. Also the Game block of an
  * Ideas article for teachers. `meta` is the "Good for …" line of a search result; `save` is the page's Save
- * button, when it has one. `priority` loads its picture first (round 19).
+ * button, when it has one.
  */
-export function TeacherGameRow({
-  game,
-  meta,
-  save,
-  where,
-  priority,
-}: {
-  game: AudienceGame
-  meta?: string
-  save?: React.ReactNode
-  where: CardWhere
-  priority?: boolean
-}) {
+export function TeacherGameRow({ game, meta, save, where }: { game: AudienceGame; meta?: string; save?: React.ReactNode; where: CardWhere }) {
   const open = <GameLink game={game} className="btn-open" label="Open game" where={where} />
   return (
     <article className="row">
       <div className="row-top">
-        <GameImage image={game.image} icon={game.icon} w={112} priority={priority} />
+        <GameImage image={game.image} icon={game.icon} w={112} />
         <div className="row-text">
           <div className="row-name">{game.name}</div>
           <GameSite game={game} />

@@ -29,7 +29,6 @@ import {
 import type { AudienceGame, ParentsData } from '@/sanity/types'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
-const PRIORITY_CARDS = 4
 
 export function ParentsView({ data, savedList, ideas }: { data: ParentsData; savedList?: SavedListData; ideas?: IdeasForPage }) {
   const { page } = data
@@ -37,8 +36,6 @@ export function ParentsView({ data, savedList, ideas }: { data: ParentsData; sav
   // structured data lists the games in this same order).
   const games = useMemo(() => parentsLibrary(data.games), [data.games])
   const groups = useMemo(() => parentGroups(data.skills || [], games), [data.skills, games])
-  // Round 19: the pictures of the first four cards, in the order first rendered, load first. Every other is lazy.
-  const first = useMemo(() => new Set(games.slice(0, PRIORITY_CARDS).map((g) => g._id)), [games])
   const [sel, setSel] = useState<Selection>({})
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
@@ -335,7 +332,6 @@ export function ParentsView({ data, savedList, ideas }: { data: ParentsData; sav
                 <ParentGameCard
                   key={g._id}
                   game={g}
-                  priority={first.has(g._id)}
                   where={{ audience: 'parents', surface: 'library', position: i + 1 }}
                   save={savedList ? <SaveButton game={g} where={{ audience: 'parents', surface: 'library' }} /> : undefined}
                 />

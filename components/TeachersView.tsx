@@ -18,8 +18,6 @@ import type { AudienceGame, TeachersData } from '@/sanity/types'
 
 type Sel = Partial<Record<FacetKey, string | null>>
 
-const PRIORITY_ROWS = 4
-
 export function TeachersView({ data, savedList, ideas }: { data: TeachersData; savedList?: SavedListData; ideas?: IdeasForPage }) {
   const { page } = data
   // Games inside a moment keep the order of the moment's games list (set by hand in Studio). lib/derive.ts; the
@@ -32,10 +30,7 @@ export function TeachersView({ data, savedList, ideas }: { data: TeachersData; s
     return sortGames([...map.values()])
   }, [moments])
 
-  const arrival = (page?.defaultOpen ?? 1) - 1
-  const [open, setOpen] = useState<number>(arrival)
-  // Round 19: the pictures of the first four games of the moment open on arrival load first. Every other is lazy.
-  const first = useMemo(() => new Set((moments[arrival]?.games || []).slice(0, PRIORITY_ROWS).map((g) => g._id)), [moments, arrival])
+  const [open, setOpen] = useState<number>((page?.defaultOpen ?? 1) - 1)
   const [query, setQuery] = useState('')
   const [sel, setSel] = useState<Sel>({})
 
@@ -217,7 +212,6 @@ export function TeachersView({ data, savedList, ideas }: { data: TeachersData; s
                               <TeacherGameRow
                                 key={g._id}
                                 game={g}
-                                priority={i === arrival && first.has(g._id)}
                                 where={{ audience: 'teachers', surface: 'moment', moment: m.title, position: j + 1 }}
                                 save={savedList ? <SaveButton game={g} where={{ audience: 'teachers', surface: 'moment' }} /> : undefined}
                               />
