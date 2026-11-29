@@ -37,12 +37,15 @@ Open http://localhost:3000 and http://localhost:3000/studio. The first time you 
 |---|---|
 | Site settings | Footer mission text and links (all pages) |
 | Welcome pop-up | The small label above the headline, headline, highlight word, intro, the two choices, the note, and the on/off switch |
-| Teachers page | Headline, search placeholder, Challenge banner, which moment opens first |
-| Parents page | Headline, Challenge banner, empty-results message |
+| Teachers page | Headline, search placeholder, Challenge banner, which moment opens first; SEO (title, description, share picture). The headline and highlight are also drawn on the Teachers share picture |
+| Parents page | Headline, Challenge banner, empty-results message; SEO (title, description, share picture). The headline and highlight are also drawn on the Parents share picture (used by `/` too) |
 | Games | Three tabs. **Shared**: name, subtitle, URL, site name (optional: the card says "On PBS KIDS" above the game's name; left empty, the name is worked out from the URL in `lib/site.ts`), image, icon, and the facts (age range, minutes, players, cost, offline, no reading, platforms, skills, feels like), plus a `hidden` switch that takes the game off both pages. **Teachers**: "On Teachers page", grades (set by hand), and optional overrides. **Parents**: "On Parents page", "When", and the same overrides. An override (URL, subtitle, image, icon, minutes, skills, feels like, badges, featured) replaces the shared value on that page only; blank = use the shared value |
 | Teacher moments | The accordion sections; `order` sets their position. Each moment has a **games** list: which games show under it and in what order. Drag to reorder in Studio. Only games that are on the Teachers page can be added |
 | Skills | The skills line on cards, and the Parents "Thinking skill" filter. 1 to 3 per game |
 | When options | Not shown on the site since round 12 (the Parents "When" filter is off). The data is kept |
+| SEO (on Teachers page, Parents page, Ideas section, each article, Privacy policy) | **Title**: the whole title in the browser tab and in Google, as typed (no " · Thinking Games Initiative" added); empty = the page's usual title. **Description**: under the title in Google and in shared links; empty = the site's default (`lib/seo.ts`). **Share picture**: the picture of a shared link, cropped to 1200 × 630 around its hotspot; empty = the picture the site draws (round 19) |
+
+The welcome pop-up's headline and highlight are also drawn on the Site share picture (Privacy, Ideas, and articles with no uploaded cover).
 
 Games carry **facts only**. Everything shown is derived from them in `lib/derive.ts`, so filters and badges always agree. Each page first calls `resolve(game, 'teachers' | 'parents')`, which folds that audience's overrides into the shared values; every rule below works on the resolved values:
 
@@ -135,7 +138,10 @@ node --env-file-if-exists=.env.local scripts/migrate-audience.mts
 - `scripts/import-games.mts`: spreadsheet import
 - `scripts/migrate-audience.mts`: one-off migration to the per-audience shape
 - `scripts/migrate-minutes.mts`: one-off migration of minutes to the 10 / 20 / 30+ options (already run)
-- `app/api/revalidate/route.ts`: webhook target that refreshes pages after a publish
+- `app/api/revalidate/route.ts`: webhook target that refreshes pages after a publish (and redraws the share pictures)
+- `lib/seo.ts`: the search-and-share rules: title, description, the share pictures' sizes, colours and line breaking (unit tests); `lib/metadata.ts` turns them into each page's metadata
+- `lib/share-picture.tsx` and `app/og/[name]/route.tsx`: the three share pictures, `/og/teachers.png`, `/og/parents.png`, `/og/site.png`, drawn with `next/og` from the Inter files in `assets/fonts/` and the SVGs in `public/brand/`
+- `lib/structured-data.ts` and `components/seo/JsonLd.tsx`: the JSON-LD (WebSite and Organization on every page, the games as an ItemList on Teachers and Parents; unit tests)
 
 ## Not yet done (Phase 6)
 - PostHog + CookieYes consent gating, ported from the WordPress theme's `header.php`

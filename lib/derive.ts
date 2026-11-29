@@ -179,6 +179,26 @@ export const sortGames = <T extends { name: string; featured?: boolean | null; h
     .filter((g) => !g.hidden)
     .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || a.name.localeCompare(b.name))
 
+/**
+ * The Parents library as the page lists it before any filter: the games shown to parents, with their overrides
+ * folded in, featured first then A to Z. The page (components/ParentsView.tsx) and its structured data both use it.
+ */
+export const parentsLibrary = <T extends GameFacts>(games: T[] | null | undefined): Resolved<T>[] =>
+  sortGames((games || []).filter((g) => shownTo(g, 'parents')).map((g) => resolve(g, 'parents')))
+
+/**
+ * The Teachers moments as the page lists them: each moment's games shown to teachers, with their overrides folded
+ * in, in the moment's own order (set by hand in Studio). Used by components/TeachersView.tsx and its structured data.
+ */
+type MomentGame<M extends { games?: GameFacts[] | null }> = NonNullable<M['games']>[number]
+export const teacherMoments = <M extends { games?: GameFacts[] | null }>(
+  moments: M[] | null | undefined,
+): (Omit<M, 'games'> & { games: Resolved<MomentGame<M>>[] })[] =>
+  (moments || []).map((m) => ({
+    ...m,
+    games: (m.games || []).filter((g) => shownTo(g, 'teachers')).map((g) => resolve(g as MomentGame<M>, 'teachers')),
+  }))
+
 export type FacetKey = 'grade' | 'minutes' | 'feel' | 'age' | 'skill' | 'when' | 'feelsLike' | 'also'
 
 /** The filter values a resolved game matches for one filter group. The views compare against these. */

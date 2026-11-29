@@ -11,14 +11,43 @@ export const SINGLETONS = [
   { type: 'tracking', title: 'Tracking and cookie banner' },
 ]
 
+// Round 19: an SEO title is the whole title (no " · Thinking Games Initiative" added); an empty one keeps the
+// page's usual title, and an empty description the site's default. The share picture wins over the one the site
+// draws. The rules are in lib/seo.ts and lib/metadata.ts.
 const seo = defineType({
   name: 'seo',
   title: 'SEO',
   type: 'object',
   options: { collapsible: true, collapsed: true },
   fields: [
-    defineField({ name: 'title', type: 'string', description: 'Browser tab and Google title' }),
-    defineField({ name: 'description', type: 'text', rows: 3, validation: (r) => r.max(160) }),
+    defineField({
+      name: 'title',
+      type: 'string',
+      description: 'The whole title in the browser tab and in Google, site name included. 60 characters at most.',
+      validation: (r) => r.max(60).warning('Google shows about 60 characters; a longer title is cut off.'),
+    }),
+    defineField({
+      name: 'description',
+      type: 'text',
+      rows: 3,
+      description: 'Shown under the title in Google and in shared links.',
+      validation: (r) => r.max(160),
+    }),
+    defineField({
+      name: 'image',
+      title: 'Share picture',
+      type: 'image',
+      options: { hotspot: true },
+      description: 'Shown when a link to this page is shared. Leave empty to use the picture the site draws. 1200 × 630.',
+      fields: [
+        defineField({
+          name: 'alt',
+          title: 'Alt text',
+          type: 'string',
+          description: "What the picture shows, for people who can't see it. Leave empty to use the page's headline.",
+        }),
+      ],
+    }),
   ],
 })
 

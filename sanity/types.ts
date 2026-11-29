@@ -4,7 +4,8 @@ import type { GameFacts, Resolved } from '@/lib/derive'
 import type { IdeaAudience } from '@/lib/ideas'
 
 export type Link = { label: string; url: string }
-export type Seo = { title?: string; description?: string }
+/** The SEO fields of a page (round 19 added the share picture). */
+export type Seo = { title?: string; description?: string; image?: SanityImage | null }
 export type Titled = { _id: string; title: string; order?: number }
 export type SanityImage = SanityImageSource & { alt?: string }
 
@@ -85,6 +86,10 @@ export type Article = {
 // ---- Privacy policy (round 13) ----
 /** The "Privacy policy" document: the text of /privacy. */
 export type PrivacyPage = { _updatedAt?: string; title?: string; updated?: string; body?: PortableTextBlock[] | null; seo?: Seo } | null
+
+// ---- Search and share (round 19) ----
+/** What shareTextsQuery returns: the words of each share picture. */
+export type ShareTextsData = Record<'teachers' | 'parents' | 'site', { headline?: string; highlight?: string } | null>
 
 // ---- Tracking and cookie banner (round 14) ----
 /** The "Tracking and cookie banner" document: the one switch and the banner's texts. */

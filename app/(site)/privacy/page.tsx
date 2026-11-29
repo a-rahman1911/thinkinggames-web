@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { PortableText, type PortableTextComponents } from 'next-sanity'
 import { Header } from '@/components/Header'
 import { loadIdeasLabel } from '@/components/ideas/load'
+import { drawnPicture, loadShareTexts, pageMetadata, pickPicture } from '@/lib/metadata'
 import { PRIVACY_TITLE, formatUpdated } from '@/lib/privacy'
 import { loadPrivacy } from '@/lib/privacy-load'
 
@@ -11,13 +12,14 @@ import { loadPrivacy } from '@/lib/privacy-load'
 // With no document, or an empty body, this address answers 404.
 
 export async function generateMetadata(): Promise<Metadata> {
-  const page = await loadPrivacy()
+  const [page, share] = await Promise.all([loadPrivacy(), loadShareTexts()])
   if (!page) return {}
-  return {
-    title: page.seo?.title || page.title?.trim() || PRIVACY_TITLE,
-    description: page.seo?.description,
-    alternates: { canonical: '/privacy' },
-  }
+  return pageMetadata({
+    seo: page.seo,
+    title: page.title?.trim() || PRIVACY_TITLE,
+    path: '/privacy',
+    picture: pickPicture(page.seo, drawnPicture('site', share?.site)),
+  })
 }
 
 // The whole menu: text, two heading levels, bulleted lists, bold, italic, links. Anything else is left out.

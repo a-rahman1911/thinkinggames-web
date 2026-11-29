@@ -22,9 +22,7 @@ import {
   optionCount,
   optionsNoun,
   parentGroups,
-  resolve,
-  shownTo,
-  sortGames,
+  parentsLibrary,
   type FacetKey,
   type Selection,
 } from '@/lib/derive'
@@ -34,11 +32,9 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabi
 
 export function ParentsView({ data, savedList, ideas }: { data: ParentsData; savedList?: SavedListData; ideas?: IdeasForPage }) {
   const { page } = data
-  // Featured (for parents) first, then A to Z, with the parents overrides folded in.
-  const games = useMemo(
-    () => sortGames((data.games || []).filter((g) => shownTo(g, 'parents')).map((g) => resolve(g, 'parents'))),
-    [data.games],
-  )
+  // Featured (for parents) first, then A to Z, with the parents overrides folded in (lib/derive.ts; the page's
+  // structured data lists the games in this same order).
+  const games = useMemo(() => parentsLibrary(data.games), [data.games])
   const groups = useMemo(() => parentGroups(data.skills || [], games), [data.skills, games])
   const [sel, setSel] = useState<Selection>({})
   const [query, setQuery] = useState('')

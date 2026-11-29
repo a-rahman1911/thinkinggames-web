@@ -4,18 +4,21 @@ import { Header } from '@/components/Header'
 import { Highlight } from '@/components/Highlight'
 import { IdeasIndex } from '@/components/ideas/IdeasIndex'
 import { loadIdeas, toCard } from '@/components/ideas/load'
+import { drawnPicture, loadShareTexts, pageMetadata, pickPicture } from '@/lib/metadata'
 
 // Ideas (round 11). With the section switched off this address answers 404, like any address that does not exist.
 
 export async function generateMetadata(): Promise<Metadata> {
-  const ideas = await loadIdeas()
+  const [ideas, share] = await Promise.all([loadIdeas(), loadShareTexts()])
   if (!ideas) return {}
   const { texts } = ideas
-  return {
-    title: texts.seo?.title || texts.navLabel,
-    description: texts.seo?.description || texts.intro,
-    alternates: { canonical: '/ideas' },
-  }
+  return pageMetadata({
+    seo: texts.seo,
+    title: texts.navLabel,
+    descriptions: [texts.intro],
+    path: '/ideas',
+    picture: pickPicture(texts.seo, drawnPicture('site', share?.site)),
+  })
 }
 
 export default async function IdeasPage() {
