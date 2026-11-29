@@ -4,6 +4,7 @@ import { ParentsView } from '@/components/ParentsView'
 import { WelcomeDialog } from '@/components/WelcomeDialog'
 import { loadIdeasFor } from '@/components/ideas/load'
 import { loadSavedList } from '@/components/saved/load'
+import { drawnPicture, pageMetadata, pickPicture } from '@/lib/metadata'
 import { sanityFetch } from '@/sanity/client'
 import { parentsQuery, welcomeQuery } from '@/sanity/queries'
 import type { ParentsData, WelcomePopup } from '@/sanity/types'
@@ -13,12 +14,9 @@ import type { ParentsData, WelcomePopup } from '@/sanity/types'
 const load = () => Promise.all([sanityFetch<ParentsData>(parentsQuery), sanityFetch<WelcomePopup>(welcomeQuery)])
 
 export async function generateMetadata(): Promise<Metadata> {
+  // The Parents page's title, description and picture; its canonical address is /parents.
   const [{ page }] = await load()
-  return {
-    title: page?.seo?.title || 'For parents',
-    description: page?.seo?.description,
-    alternates: { canonical: '/parents' },
-  }
+  return pageMetadata({ seo: page?.seo, title: 'For parents', path: '/parents', picture: pickPicture(page?.seo, drawnPicture('parents', page)) })
 }
 
 export default async function Welcome() {

@@ -13,22 +13,18 @@ import { IdeaStrip } from './ideas/IdeaStrip'
 import type { IdeasForPage } from './ideas/load'
 import type { SavedListData } from './saved/load'
 import { searchQuery, track } from '@/lib/analytics'
-import { TEACHER_GROUPS, facetValues, resolve, shownTo, sortGames, type FacetKey, type FilterGroup } from '@/lib/derive'
+import { TEACHER_GROUPS, facetValues, sortGames, teacherMoments, type FacetKey, type FilterGroup } from '@/lib/derive'
 import type { AudienceGame, TeachersData } from '@/sanity/types'
 
 type Sel = Partial<Record<FacetKey, string | null>>
 
+const PRIORITY_ROWS = 4
+
 export function TeachersView({ data, savedList, ideas }: { data: TeachersData; savedList?: SavedListData; ideas?: IdeasForPage }) {
   const { page } = data
-  // Games inside a moment keep the order of the moment's games list (set by hand in Studio).
-  const moments = useMemo(
-    () =>
-      (data.moments || []).map((m) => ({
-        ...m,
-        games: (m.games || []).filter((g) => shownTo(g, 'teachers')).map((g) => resolve(g, 'teachers')),
-      })),
-    [data.moments],
-  )
+  // Games inside a moment keep the order of the moment's games list (set by hand in Studio). lib/derive.ts; the
+  // page's structured data lists the games in this same order.
+  const moments = useMemo(() => teacherMoments(data.moments), [data.moments])
   // Search results: featured (for teachers) first, then A to Z.
   const allGames = useMemo(() => {
     const map = new Map<string, AudienceGame>()
@@ -36,7 +32,10 @@ export function TeachersView({ data, savedList, ideas }: { data: TeachersData; s
     return sortGames([...map.values()])
   }, [moments])
 
-  const [open, setOpen] = useState<number>((page?.defaultOpen ?? 1) - 1)
+  const arrival = (page?.defaultOpen ?? 1) - 1
+  const [open, setOpen] = useState<number>(arrival)
+  // Round 19: the pictures of the first four games of the moment open on arrival load first. Every other is lazy.
+  const first = useMemo(() => new Set((moments[arrival]?.games || []).slice(0, PRIORITY_ROWS).map((g) => g._id)), [moments, arrival])
   const [query, setQuery] = useState('')
   const [sel, setSel] = useState<Sel>({})
 
@@ -218,6 +217,7 @@ export function TeachersView({ data, savedList, ideas }: { data: TeachersData; s
                               <TeacherGameRow
                                 key={g._id}
                                 game={g}
+                                priority={i === arrival && first.has(g._id)}
                                 where={{ audience: 'teachers', surface: 'moment', moment: m.title, position: j + 1 }}
                                 save={savedList ? <SaveButton game={g} where={{ audience: 'teachers', surface: 'moment' }} /> : undefined}
                               />

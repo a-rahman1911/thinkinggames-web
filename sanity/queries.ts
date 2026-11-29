@@ -61,3 +61,12 @@ export const privacyPageQuery = groq`*[_type == "privacyPage"][0]{ _updatedAt, t
 
 // ---- Tracking and cookie banner (round 14) ----
 export const trackingQuery = groq`*[_type == "tracking"][0]{ enabled, text, acceptLabel, declineLabel, gpcText }`
+
+// ---- Search and share (round 19) ----
+// The words of the three share pictures (lib/share-picture.tsx): the Teachers and Parents headlines, and the
+// welcome pop-up's for the Site picture.
+export const shareTextsQuery = groq`{
+  "teachers": *[_type == "teachersPage"][0]{ headline, highlight },
+  "parents": *[_type == "parentsPage"][0]{ headline, highlight },
+  "site": *[_type == "homePage"][0]{ headline, highlight }
+}`

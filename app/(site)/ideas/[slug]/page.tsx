@@ -7,6 +7,7 @@ import { CopyLink } from '@/components/ideas/CopyLink'
 import { IdeaCover } from '@/components/ideas/IdeaCover'
 import { IdeaStrip } from '@/components/ideas/IdeaStrip'
 import { loadIdeas, loadPublicIdeas, toCard } from '@/components/ideas/load'
+import { drawnPicture, loadShareTexts, pageMetadata, pickPicture } from '@/lib/metadata'
 import { audienceLabel, cardAudience, formatDate, ideasHeading, moreArticles, readMinutes, type BodyBlock } from '@/lib/ideas'
 import { urlFor } from '@/sanity/client'
 
@@ -31,28 +32,19 @@ async function find(params: Props['params']) {
 const shareImage = (cover: NonNullable<Parameters<typeof urlFor>[0]>) => urlFor(cover).width(1200).height(630).fit('crop').url()
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const found = await find(params)
+  const [found, share] = await Promise.all([find(params), loadShareTexts()])
   if (!found) return {}
   const { article } = found
-  const title = article.seo?.title || article.title
-  const description = article.seo?.description || article.summary
-  const url = `/ideas/${article.slug}`
-  const hasCover = !!(article.cover as { asset?: unknown } | null | undefined)?.asset
-  return {
-    title,
-    description,
-    alternates: { canonical: url },
-    openGraph: {
-      type: 'article',
-      title,
-      description,
-      url,
-      publishedTime: article.publishedAt,
-      authors: article.author ? [article.author] : undefined,
-      // The share image is the uploaded cover. A cover built from game pictures is not one image, so there is none.
-      images: hasCover ? [{ url: shareImage(article.cover!), width: 1200, height: 630, alt: article.cover!.alt || article.title }] : undefined,
-    },
-  }
+  return pageMetadata({
+    seo: article.seo,
+    title: article.title,
+    descriptions: [article.summary],
+    path: `/ideas/${article.slug}`,
+    // A share picture set in Studio wins; then the uploaded cover, as before round 19. A cover built from game
+    // pictures is not one image, so an article without an uploaded cover gets the Site picture.
+    picture: pickPicture(article.seo, drawnPicture('site', share?.site), { image: article.cover, alt: article.title }),
+    article: { publishedTime: article.publishedAt, authors: article.author ? [article.author] : undefined },
+  })
 }
 
 export default async function ArticlePage({ params }: Props) {
