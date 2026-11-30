@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import {
   CONSENT_COOKIE,
   NO_CONSENT,
+  GAMES_OPENED_KEY,
   OUTBOUND_EVENTS,
+  SECOND_GAME_EVENT,
   TRACKING_DEFAULTS,
   cardClicked,
   clean,
@@ -12,15 +14,21 @@ import {
   cookieValue,
   debugFlag,
   gameSaved,
+  gamesOpenedValue,
   isProductionHost,
   isTracking,
+  parseGamesOpened,
   personaFromCookies,
   searchQuery,
+  secondGame,
+  secondGameOpened,
   superProps,
   toPersona,
   track,
+  trackGameOpened,
   trackingTexts,
   whenTracking,
+  type GamesOpened,
 } from './analytics.ts'
 
 const PROD = 'thinkinggames.com'
@@ -32,6 +40,7 @@ test('track: does nothing until tracking has been started', () => {
   assert.equal(isTracking(), false)
   assert.doesNotThrow(() => track('card_clicked', { program: 'PBS KIDS' }))
   assert.doesNotThrow(() => track('welcome_popup_shown'))
+  assert.doesNotThrow(() => trackGameOpened({ game_id: 'game-a' }))
   assert.equal(isTracking(), false)
 })
 
@@ -220,6 +229,78 @@ test('searchQuery: trimmed, lower case, 60 characters at most, and nothing under
   assert.equal(searchQuery('a'.repeat(59) + ' b'), 'a'.repeat(59))
 })
 
-test('outbound events use the beacon transport', () => {
-  assert.deepEqual([...OUTBOUND_EVENTS].sort(), ['brand_clicked', 'card_clicked', 'challenge_clicked'])
+test('outbound events use the beacon transport (second_game_opened is sent by the same click as card_clicked)', () => {
+  assert.deepEqual([...OUTBOUND_EVENTS].sort(), ['brand_clicked', 'card_clicked', 'challenge_clicked', 'second_game_opened'])
+})
+
+// ---- second_game_opened (round 20) ----
+
+/** Opens each game in turn, as the rule and the browser's memory would: which ones send the event, and what is remembered at the end. */
+function openInTurn(ids: string[], start: GamesOpened | null = null) {
+  let remembered = start
+  const sentOn: string[] = []
+  for (const id of ids) {
+    const { send, next } = secondGame(remembered, id)
+    if (send) sentOn.push(id)
+    if (next) remembered = next
+  }
+  return { sentOn, remembered }
+}
+
+test('secondGame: the first game is remembered and sends nothing', () => {
+  assert.deepEqual(secondGame(null, 'game-a'), { send: false, next: { first: 'game-a' } })
+})
+
+test('secondGame: the same game again is still one game', () => {
+  assert.deepEqual(secondGame({ first: 'game-a' }, 'game-a'), { send: false, next: null })
+})
+
+test('secondGame: a different game sends the event, and then only that it was sent is remembered', () => {
+  assert.deepEqual(secondGame({ first: 'game-a' }, 'game-b'), { send: true, next: { sent: true } })
+})
+
+test('secondGame: after it was sent, no game sends it again', () => {
+  for (const id of ['game-a', 'game-b', 'game-c']) assert.deepEqual(secondGame({ sent: true }, id), { send: false, next: null })
+})
+
+test('secondGame: a game with no id counts for nothing', () => {
+  assert.deepEqual(secondGame(null, ''), { send: false, next: null })
+  assert.deepEqual(secondGame({ first: 'game-a' }, ''), { send: false, next: null })
+})
+
+test('secondGame: A, A, B, C, A sends once, on B', () => {
+  assert.deepEqual(openInTurn(['game-a', 'game-a', 'game-b', 'game-c', 'game-a']), { sentOn: ['game-b'], remembered: { sent: true } })
+  assert.deepEqual(openInTurn(['game-a', 'game-a', 'game-a']), { sentOn: [], remembered: { first: 'game-a' } })
+  // Across visits: what was remembered on an earlier visit is where the next one starts.
+  assert.deepEqual(openInTurn(['game-b'], { first: 'game-a' }).sentOn, ['game-b'])
+  assert.deepEqual(openInTurn(['game-c', 'game-d'], { sent: true }).sentOn, [])
+})
+
+test('parseGamesOpened: reads back what is stored, and anything else as nothing', () => {
+  for (const v of [{ first: 'game-a' }, { sent: true }] as GamesOpened[]) assert.deepEqual(parseGamesOpened(gamesOpenedValue(v)), v)
+  assert.equal(gamesOpenedValue({ first: 'game-a' }), '{"first":"game-a"}')
+  assert.equal(gamesOpenedValue({ sent: true }), '{"sent":true}')
+  for (const raw of [null, undefined, '', 'game-a', '{', 'null', '[]', '1', '{"first":""}', '{"first":3}', '{"sent":"true"}', '{"sent":false}', '{}'])
+    assert.equal(parseGamesOpened(raw), null, String(raw))
+  // Only what the rule needs is kept.
+  assert.deepEqual(parseGamesOpened('{"first":"game-a","extra":1}'), { first: 'game-a' })
+})
+
+test('secondGameOpened: game, game_id, program, persona and surface of the second game, as card_clicked built them', () => {
+  const card = cardClicked(game, { audience: 'teachers', surface: 'moment', moment: 'Morning warm-up', position: 3 })
+  assert.deepEqual(secondGameOpened(card), {
+    game: 'Down the Tubes',
+    game_id: 'game-down-the-tubes',
+    program: 'PBS KIDS',
+    persona: 'teacher',
+    surface: 'moment',
+  })
+  // A program that card_clicked left out (no site name known) is left out here too.
+  const unknown = cardClicked({ _id: 'g', name: 'G', url: 'https://example.org/g' }, { audience: 'parents', surface: 'saved_list', position: 1 })
+  assert.deepEqual(secondGameOpened(unknown), { game: 'G', game_id: 'g', persona: 'parent', surface: 'saved_list' })
+})
+
+test('second_game_opened: the name the PostHog survey triggers on, and where its memory is kept', () => {
+  assert.equal(SECOND_GAME_EVENT, 'second_game_opened')
+  assert.equal(GAMES_OPENED_KEY, 'tg_games_opened')
 })

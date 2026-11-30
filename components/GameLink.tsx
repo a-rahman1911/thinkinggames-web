@@ -1,13 +1,14 @@
 'use client'
 
-import { cardClicked, track, type CardWhere } from '@/lib/analytics'
+import { cardClicked, track, trackGameOpened, type CardWhere } from '@/lib/analytics'
 import { siteName } from '@/lib/site'
 
 /**
  * The button that opens a game, in a new tab. The label is the same for every game ("Play ↗", "Open game ↗").
  * The accessible name is the visible label, then the game and the site it lives on:
  * "Play ↗ Down the Tubes on PBS KIDS (opens in new tab)". With no site name known, "on …" is left out.
- * A click is the `card_clicked` event (round 14); `where` says which list the card is in.
+ * A click is the `card_clicked` event (round 14); `where` says which list the card is in. Right after it,
+ * `trackGameOpened` sends `second_game_opened` if this is the second different game the browser has opened (round 20).
  */
 export function GameLink({
   game,
@@ -23,7 +24,17 @@ export function GameLink({
   if (!game.url) return null
   const site = siteName(game)
   return (
-    <a className={className} href={game.url} target="_blank" rel="noopener" onClick={() => track('card_clicked', cardClicked(game, where))}>
+    <a
+      className={className}
+      href={game.url}
+      target="_blank"
+      rel="noopener"
+      onClick={() => {
+        const props = cardClicked(game, where)
+        track('card_clicked', props)
+        trackGameOpened(props)
+      }}
+    >
       {label} ↗
       <span className="sr-only">
         {' '}
