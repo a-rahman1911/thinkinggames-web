@@ -60,6 +60,32 @@ Games carry **facts only**. Everything shown is derived from them in `lib/derive
 | Order inside a moment | the moment's games list, as ordered in Studio |
 | Teachers search and the Parents Library | that audience's featured first, then A–Z; hidden games and games switched off for that audience are left out |
 
+## Analytics events
+
+PostHog, behind the cookie banner (round 14): nothing is captured until the visitor accepts, only on `thinkinggames.com`, and only while "Tracking and cookie banner" is switched on in Studio. Every event goes through `track()` in `lib/analytics.ts`; no component imports PostHog. Every event also carries `site_version` (`next`) and, once the visitor has chosen, `persona`. A property with no value is left out. `?analytics=debug` on any other host (a Vercel preview, localhost) writes the events to the browser console instead of sending them.
+
+| Event | When | Properties |
+|---|---|---|
+| `card_clicked` | A game's outbound button, anywhere | `program`, `game`, `game_id`, `persona`, `external_url`, `surface` (`library`, `moment`, `search`, `saved_list`, `article`), `moment`, `article`, `position` |
+| `second_game_opened` | Right after the `card_clicked` of the second **different** game (`game_id`) this browser opens, anywhere on the site, across pages and visits. Once per browser, never again (round 20; a PostHog survey triggers on it) | `game`, `game_id`, `program`, `persona`, `surface` (the second game's, as `card_clicked` built them) |
+| `persona_selected` | A choice in the welcome pop-up, or a click on a header pill | `persona`, `method` (`popup`, `header`) |
+| `challenge_clicked` | A Thinking Challenge button | `band`, `persona`, `external_url` |
+| `welcome_popup_shown` | The pop-up is open and tracking is on; once per page load | |
+| `welcome_popup_dismissed` | Closed without a choice | `method` (`close`, `escape`, `backdrop`) |
+| `filter_applied` | A filter option ticked or unticked, either page | `page`, `group`, `value`, `selected`, `results_count` |
+| `search_performed` | Teachers search, 1 second after typing stops, 2+ characters, once per query | `query`, `results_count` |
+| `moment_opened` | A visitor opens a moment | `moment`, `position` |
+| `game_saved` | "+ Save" (not un-saving) | `game`, `game_id`, `program`, `persona`, `surface` |
+| `saved_list_opened` | "View list" | `count` |
+| `saved_list_link_copied` | "Copy link to this list", "Copy as text", or the share sheet | `count`, `method` (`link`, `text`, `share`) |
+| `saved_list_shared_opened` | A page opened with `?list=` shows the shared view | `count` |
+| `brand_clicked` | A brand in "Brands we support" | `brand`, `external_url`, `page` |
+| `article_link_copied` | "Copy link" on an article | `article` |
+
+`card_clicked`, `second_game_opened`, `challenge_clicked` and `brand_clicked` use the beacon transport.
+
+**`second_game_opened` and what the browser remembers.** To know which game is the second, the browser keeps `tg_games_opened` in localStorage (the first game's id, then only that the event was sent). It is written only after the visitor accepts, so games opened before accepting do not count. Declining (or Global Privacy Control) removes it with PostHog's own values (`clearPostHogStorage`), and a visitor who accepts again starts from zero. In the review mode it is kept for the page only. The rule is `secondGame()` in `lib/analytics.ts`, with tests.
+
 ## Importing games from the spreadsheet
 
 Editors fill in the Games spreadsheet (see its Guide and Lists tabs) and send it with a folder of images.
@@ -141,6 +167,7 @@ node --env-file-if-exists=.env.local scripts/migrate-audience.mts
 - `app/api/revalidate/route.ts`: webhook target that refreshes pages after a publish (and redraws the share pictures)
 - `lib/seo.ts`: the search-and-share rules: title, description, the share pictures' sizes, colours and line breaking (unit tests); `lib/metadata.ts` turns them into each page's metadata
 - `lib/share-picture.tsx` and `app/og/[name]/route.tsx`: the three share pictures, `/og/teachers.png`, `/og/parents.png`, `/og/site.png`, drawn with `next/og` from the Inter files in `assets/fonts/` and the SVGs in `public/brand/`
+- `lib/analytics.ts`: consent, `track()`, what each event carries, and the `second_game_opened` rule (unit tests); `components/consent/`: the cookie banner and "Cookie settings"; `components/GameLink.tsx`: the game button that sends `card_clicked` and `second_game_opened`
 - `lib/structured-data.ts` and `components/seo/JsonLd.tsx`: the JSON-LD (WebSite and Organization on every page, the games as an ItemList on Teachers and Parents; unit tests)
 
 ## Not yet done (Phase 6)
