@@ -162,8 +162,57 @@ export function searchQuery(raw: string | null | undefined): string | null {
   return q.length >= 2 ? q : null
 }
 
-/** These leave the site in a new tab. They are sent with the beacon transport, so they are not lost if the page closes. */
-export const OUTBOUND_EVENTS = new Set(['card_clicked', 'challenge_clicked', 'brand_clicked'])
+/**
+ * These are sent by a click that leaves the site in a new tab. They are sent with the beacon transport, so they are
+ * not lost if the page closes. `second_game_opened` is sent by the same click as its `card_clicked`.
+ */
+export const OUTBOUND_EVENTS = new Set(['card_clicked', 'challenge_clicked', 'brand_clicked', 'second_game_opened'])
+
+// ---- The second game (round 20) ----
+// `second_game_opened` is sent once per browser, right after the `card_clicked` of the second different game it opens
+// (different `game_id`; anywhere on the site, across pages and visits). A PostHog survey triggers on it.
+// To know which game is the second, the browser remembers the first game's id, then only that the event was sent.
+
+export const SECOND_GAME_EVENT = 'second_game_opened'
+
+/** What is remembered: the first game opened, then (with the first game's id dropped) that the event was sent. */
+export type GamesOpened = { first: string } | { sent: true }
+
+/** Where it is kept (localStorage, with PostHog; never a cookie). `clearPostHogStorage` removes it with PostHog's own values. */
+export const GAMES_OPENED_KEY = 'tg_games_opened'
+
+export const gamesOpenedValue = (v: GamesOpened): string => JSON.stringify(v)
+
+/** The stored value read back. Nothing stored, or anything this site did not write, is null: no game yet. */
+export function parseGamesOpened(raw: string | null | undefined): GamesOpened | null {
+  if (!raw) return null
+  try {
+    const v: unknown = JSON.parse(raw)
+    if (v && typeof v === 'object') {
+      if ((v as { sent?: unknown }).sent === true) return { sent: true }
+      const first = (v as { first?: unknown }).first
+      if (typeof first === 'string' && first) return { first }
+    }
+  } catch {
+    // Not JSON: treated as nothing stored.
+  }
+  return null
+}
+
+/**
+ * The rule. From what is remembered and the id of the game just opened: whether to send `second_game_opened` now,
+ * and what to remember from now on (null: keep what is remembered as it is).
+ */
+export function secondGame(remembered: GamesOpened | null, gameId: string): { send: boolean; next: GamesOpened | null } {
+  if (!gameId) return { send: false, next: null }
+  if (!remembered) return { send: false, next: { first: gameId } }
+  if ('sent' in remembered || remembered.first === gameId) return { send: false, next: null }
+  return { send: true, next: { sent: true } }
+}
+
+/** `second_game_opened` carries these properties of the second game's `card_clicked`, as that event built them. */
+export const secondGameOpened = (card: Props): Sent =>
+  clean({ game: card.game, game_id: card.game_id, program: card.program, persona: card.persona, surface: card.surface })
 
 /** On every event: which site this is (the old WordPress site sent none) and the visitor's persona, when they have chosen. */
 export const superProps = (cookies: string | null | undefined): Sent => clean({ site_version: 'next', persona: personaFromCookies(cookies) })
@@ -176,6 +225,8 @@ const POSTHOG_KEY = 'phc_LrAZrSULeHwpYvoRLOSNTDsiapKwT5yhy5dGZWVJb7E'
 
 /** Where events go once tracking has started. Null = tracking is off, and `track()` does nothing. */
 type Sink = {
+  /** Where `trackGameOpened` remembers the games: in the browser (PostHog), or for this page only (the review mode). */
+  keep: 'browser' | 'page'
   capture(name: string, props: Sent, beacon: boolean): void
   /** The visitor's persona changed (or is now known). */
   register(props: Sent): void
@@ -212,9 +263,47 @@ export function pageShown(): void {
   sink?.page()
 }
 
-// PostHog's own names. Removed when a visitor declines.
+// The games opened, for `second_game_opened`. Kept in localStorage while PostHog runs; also here, for this page only,
+// which is all the review mode uses, and what is left if localStorage is blocked. Emptied when the visitor declines.
+let gamesOpenedOnPage: GamesOpened | null = null
+
+function recallGamesOpened(): GamesOpened | null {
+  if (sink?.keep === 'browser') {
+    try {
+      const stored = window.localStorage.getItem(GAMES_OPENED_KEY)
+      if (stored !== null) return parseGamesOpened(stored)
+    } catch {
+      // Storage is blocked: this page's memory is used.
+    }
+  }
+  return gamesOpenedOnPage
+}
+
+function rememberGamesOpened(v: GamesOpened): void {
+  gamesOpenedOnPage = v
+  if (sink?.keep !== 'browser') return
+  try {
+    window.localStorage.setItem(GAMES_OPENED_KEY, gamesOpenedValue(v))
+  } catch {
+    // Storage is blocked or full: only this page remembers.
+  }
+}
+
+/**
+ * Call right after `card_clicked`, with the properties it was sent with. On the second different game this browser
+ * opens, sends `second_game_opened`; never again after that. While tracking is off it does nothing and remembers nothing,
+ * so a game opened before the visitor accepts cookies does not count.
+ */
+export function trackGameOpened(card: Props): void {
+  if (!sink || typeof card.game_id !== 'string') return
+  const { send, next } = secondGame(recallGamesOpened(), card.game_id)
+  if (next) rememberGamesOpened(next)
+  if (send) track(SECOND_GAME_EVENT, secondGameOpened(card))
+}
+
+// PostHog's own names, and the site's own for `second_game_opened`. Removed when a visitor declines.
 const PH_PREFIXES = ['ph_', '__ph_', 'dmn_chk_', 'seenSurvey_', 'inProgressSurvey_', 'lastSeenSurveyDate', '_postHogToolbarParams']
-const isPostHogName = (name: string) => PH_PREFIXES.some((p) => name.startsWith(p))
+const isPostHogName = (name: string) => name === GAMES_OPENED_KEY || PH_PREFIXES.some((p) => name.startsWith(p))
 
 /** The cookie domains PostHog may have used: this host and each parent ("www.thinkinggames.com", ".thinkinggames.com"). */
 function cookieDomains(host: string): string[] {
@@ -224,7 +313,7 @@ function cookieDomains(host: string): string[] {
   return out
 }
 
-/** Remove every cookie and stored value PostHog keeps in this browser. */
+/** Remove every cookie and stored value PostHog keeps in this browser, and the games remembered for `second_game_opened`. */
 export function clearPostHogStorage(): void {
   try {
     for (const part of document.cookie.split(';')) {
@@ -263,6 +352,7 @@ function posthogSink(): Sink {
   let waiting: ((ph: PostHog) => void)[] | null = []
   const run = (fn: (ph: PostHog) => void) => (waiting ? waiting.push(fn) : fn(posthog!))
   const self: Sink = {
+    keep: 'browser',
     capture: (name, props, beacon) => run((ph) => ph.capture(name, props, beacon ? { transport: 'sendBeacon' } : undefined)),
     register: (props) =>
       run((ph) => {
@@ -316,6 +406,7 @@ function consoleSink(): Sink {
   const log = (name: string, props: Sent, note = '') => console.log(`[analytics debug] ${name}${note}`, { ...supers, ...props })
   let lastPath: string | null = null
   const self: Sink = {
+    keep: 'page',
     capture: (name, props, beacon) => log(name, props, beacon ? ' (beacon)' : ''),
     register: (props) => void (supers = props),
     page: () => {
@@ -341,6 +432,7 @@ export function startAnalytics(mode: Exclude<Mode, 'off'>): void {
 export function stopAnalytics(): void {
   const wasOn = sink !== null
   sink = null
+  gamesOpenedOnPage = null
   if (posthog) {
     if (wasOn) stoppedAt = window.location.pathname
     posthog.set_config(PH_OFF)
