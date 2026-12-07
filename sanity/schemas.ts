@@ -1,4 +1,5 @@
 import { defineArrayMember, defineField, defineType } from 'sanity'
+import { AD_ID_HINTS, isAdIdValue, type AdIdField } from '../lib/ad-ids'
 import { BADGE_KINDS, COSTS, FEELS, GRADES, MINUTES, PLATFORMS, PLAYERS } from '../lib/derive'
 
 export const SINGLETONS = [
@@ -878,6 +879,17 @@ const privacyPage = defineType({
   preview: { prepare: () => ({ title: 'Privacy policy' }) },
 })
 
+/** One of the four advertising IDs (round 21): a one-line field, checked for its shape so a typing mistake is caught. */
+const adIdField = (name: AdIdField, title: string, description: string) =>
+  defineField({
+    name,
+    title,
+    type: 'string',
+    fieldset: 'ads',
+    description,
+    validation: (r) => r.custom((v) => isAdIdValue(name, v) || AD_ID_HINTS[name]),
+  })
+
 // Tracking and the cookie banner (round 14). The one switch. No document, or `enabled` not true, means off:
 // no banner, no "Cookie settings" link, no PostHog. The banner cannot be off while tracking is on: they are one switch.
 const tracking = defineType({
@@ -910,7 +922,22 @@ const tracking = defineType({
       description:
         'Shown in "Cookie settings" when the browser sends Global Privacy Control. Empty shows "Your browser asks websites not to track you (Global Privacy Control), so tracking is off."',
     }),
+    // Round 21: the Google tag and the Meta Pixel. They load only for a visitor who accepted cookies, on thinkinggames.com,
+    // while the switch above is on; they have no switch of their own. Empty means that tag or conversion is off.
+    adIdField('googleTagId', 'Google tag ID', 'From Google Ads (GTM-…, GT-…, AW-… or G-…). Empty: the Google tag is not loaded.'),
+    adIdField(
+      'googleParentConversion',
+      'Google Ads conversion: a parent opens a game',
+      'The conversion action\'s "send to" value (AW-…/…). Sent each time a game is opened on the Parents page or in an article for parents. Empty: not sent.',
+    ),
+    adIdField(
+      'googleTeacherConversion',
+      'Google Ads conversion: a teacher opens a game',
+      'The conversion action\'s "send to" value (AW-…/…). Sent each time a game is opened on the Teachers page or in an article for teachers. Empty: not sent.',
+    ),
+    adIdField('metaPixelId', 'Meta Pixel ID', 'From Meta Events Manager (digits only). Empty: the Pixel is not loaded.'),
   ],
+  fieldsets: [{ name: 'ads', title: 'Advertising tags' }],
   preview: { prepare: () => ({ title: 'Tracking and cookie banner' }) },
 })
 

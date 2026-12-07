@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 import { choose, closeSettings, focusAfterClose, initConsent, useConsent } from './store'
+import type { AdIds } from '@/lib/ad-ids'
 import { pageShown, type Choice, type TrackingTexts } from '@/lib/analytics'
 
 /**
@@ -15,15 +16,19 @@ import { pageShown, type Choice, type TrackingTexts } from '@/lib/analytics'
  *
  * It is not a dialog: it does not dim the page, trap focus or block scrolling. It sits first in the page, so it is
  * the first thing the Tab key reaches, and it stays usable while the welcome pop-up is open (see WelcomeDialog).
+ *
+ * `ads` (round 21): the Google tag's and the Meta Pixel's IDs from Studio, passed on to lib/analytics. Nothing shows.
  */
-export function ConsentBanner({ texts }: { texts: TrackingTexts }) {
+export function ConsentBanner({ texts, ads }: { texts: TrackingTexts; ads: AdIds }) {
   const { consent, settings } = useConsent()
   const ref = useRef<HTMLElement>(null)
   const pathname = usePathname()
 
-  useEffect(() => initConsent(), [])
+  // The IDs are the page's from the server; they do not change while it is open.
+  useEffect(() => initConsent(ads), [])
 
-  // Review mode only: one "$pageview" line in the console per page. On the real site PostHog counts pages itself.
+  // Each page shown: one "$pageview" line in the console in the review mode (on the real site PostHog counts pages
+  // itself), and (round 21) one page view for the Google tag and the Meta Pixel on a move between pages.
   useEffect(() => pageShown(), [pathname, consent.capture])
 
   // Opened from "Cookie settings": focus moves to the banner. Opened by itself: focus is left alone.

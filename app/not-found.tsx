@@ -16,7 +16,7 @@ export default async function NotFound() {
     <>
       {/* The footer logo's target (round 16): first in the page, so the next Tab after it starts from the top. */}
       <div id="top" tabIndex={-1} />
-      {tracking && <ConsentBanner texts={tracking} />}
+      {tracking && <ConsentBanner texts={tracking.texts} ads={tracking.ads} />}
       <div className="page">
         <Header ideasLabel={ideasLabel} />
         <main className="wrap hero" style={{ paddingBottom: 96, '--accent': 'var(--orange-light)' } as React.CSSProperties}>
