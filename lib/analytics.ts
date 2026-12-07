@@ -7,9 +7,12 @@
 //
 // The top half touches nothing in the browser, so it is unit-tested directly (lib/analytics.test.mts).
 //
-// Adding Meta Pixel or Google tag later: load them in `startAnalytics` and switch them off in
-// `stopAnalytics`, next to PostHog. Both already run only behind the same consent. See docs/STATUS.md.
+// Round 21: the Google tag and the Meta Pixel run behind the same consent, from lib/ads.ts, which only this file
+// imports. They start in `startAnalytics` and stop in `stopAnalytics`, next to PostHog; `track()` hands them each
+// event and they keep only a game opened (`card_clicked`). See docs/STATUS.md.
 
+import type { AdIds } from './ad-ids.ts'
+import { adsPageShown, adsTrack, isAdStorageName, startAds, stopAds } from './ads.ts'
 import { AUDIENCE_COOKIE, type Audience } from './audience.ts'
 import { siteName } from './site.ts'
 
@@ -241,11 +244,15 @@ export const isTracking = () => sink !== null
 /**
  * Send an event. Does nothing unless the visitor has accepted cookies on the production domain
  * (or, in the review mode, writes to the console and sends nothing).
+ * Round 21: then the advertising tags get it too; they send only a game opened (`card_clicked`) on to Google and Meta.
  */
 export function track(name: string, props: Props = {}): void {
-  if (!sink) return
-  sink.register(superProps(document.cookie))
-  sink.capture(name, clean(props), OUTBOUND_EVENTS.has(name))
+  const sent = clean(props)
+  if (sink) {
+    sink.register(superProps(document.cookie))
+    sink.capture(name, sent, OUTBOUND_EVENTS.has(name))
+  }
+  adsTrack(name, sent)
 }
 
 /**
@@ -258,9 +265,13 @@ export function whenTracking(fn: () => void): () => void {
   return () => void onStart.delete(fn)
 }
 
-/** For the console sink only: a page was shown (first load, or a move between pages). */
+/**
+ * A page was shown (first load, or a move between pages). PostHog counts pages by itself, so only the console sink
+ * uses it; and (round 21) the advertising tags, which count each move to another page once.
+ */
 export function pageShown(): void {
   sink?.page()
+  adsPageShown()
 }
 
 // The games opened, for `second_game_opened`. Kept in localStorage while PostHog runs; also here, for this page only,
@@ -304,6 +315,8 @@ export function trackGameOpened(card: Props): void {
 // PostHog's own names, and the site's own for `second_game_opened`. Removed when a visitor declines.
 const PH_PREFIXES = ['ph_', '__ph_', 'dmn_chk_', 'seenSurvey_', 'inProgressSurvey_', 'lastSeenSurveyDate', '_postHogToolbarParams']
 const isPostHogName = (name: string) => name === GAMES_OPENED_KEY || PH_PREFIXES.some((p) => name.startsWith(p))
+// Round 21: the Google tag's and the Meta Pixel's cookies and stored values (`isAdStorageName` in lib/ads.ts).
+const isTrackingName = (name: string) => isPostHogName(name) || isAdStorageName(name)
 
 /** The cookie domains PostHog may have used: this host and each parent ("www.thinkinggames.com", ".thinkinggames.com"). */
 function cookieDomains(host: string): string[] {
@@ -314,11 +327,19 @@ function cookieDomains(host: string): string[] {
 }
 
 /** Remove every cookie and stored value PostHog keeps in this browser, and the games remembered for `second_game_opened`. */
-export function clearPostHogStorage(): void {
+export const clearPostHogStorage = (): void => clearStorage(isPostHogName)
+
+/**
+ * Remove every cookie and stored value of tracking: PostHog's (above) and (round 21) the Google tag's and the Meta
+ * Pixel's. Run when a visitor declines, sends Global Privacy Control, or loads a page with a "declined" choice.
+ */
+export const clearTrackingStorage = (): void => clearStorage(isTrackingName)
+
+function clearStorage(isTheirs: (name: string) => boolean): void {
   try {
     for (const part of document.cookie.split(';')) {
       const name = part.split('=')[0].trim()
-      if (!name || !isPostHogName(name)) continue
+      if (!name || !isTheirs(name)) continue
       for (const domain of cookieDomains(window.location.hostname))
         document.cookie = `${name}=; Max-Age=0; Path=/${domain ? `; Domain=${domain}` : ''}`
     }
@@ -330,7 +351,7 @@ export function clearPostHogStorage(): void {
       const store = pick()
       const names: string[] = []
       for (let i = 0; i < store.length; i++) names.push(store.key(i) || '')
-      names.filter(isPostHogName).forEach((n) => store.removeItem(n))
+      names.filter(isTheirs).forEach((n) => store.removeItem(n))
     } catch {
       // Storage is blocked: there is nothing to remove.
     }
@@ -420,15 +441,22 @@ function consoleSink(): Sink {
   return self
 }
 
-/** The visitor accepted. PostHog is downloaded and started (or, in the review mode, the console takes its place). */
-export function startAnalytics(mode: Exclude<Mode, 'off'>): void {
+/**
+ * The visitor accepted. PostHog is downloaded and started (or, in the review mode, the console takes its place).
+ * Round 21: and the Google tag and the Meta Pixel whose IDs are set in Studio (in the review mode: logged, not loaded).
+ */
+export function startAnalytics(mode: Exclude<Mode, 'off'>, ads: AdIds = {}): void {
   if (sink) return
   sink = mode === 'live' ? posthogSink() : consoleSink()
   if (mode === 'debug') sink.page()
+  startAds(mode, ads)
   onStart.forEach((fn) => fn())
 }
 
-/** The visitor declined (or sends Global Privacy Control): capturing stops and PostHog's cookies and stored values are removed. */
+/**
+ * The visitor declined (or sends Global Privacy Control): capturing stops, the Google tag and the Meta Pixel are told
+ * consent is withdrawn, and the cookies and stored values of all three are removed.
+ */
 export function stopAnalytics(): void {
   const wasOn = sink !== null
   sink = null
@@ -437,5 +465,6 @@ export function stopAnalytics(): void {
     if (wasOn) stoppedAt = window.location.pathname
     posthog.set_config(PH_OFF)
   }
-  clearPostHogStorage()
+  stopAds()
+  clearTrackingStorage()
 }

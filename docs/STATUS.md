@@ -16,13 +16,104 @@ Running record of what is done, what is open, and decisions made. Updated in eac
 2. Walk through opening /studio locally (sign-in, localhost:3000 CORS origin).
 3. Vercel import with env vars set before the first deploy: done, see below.
 4. Sanity webhook to /api/revalidate plus CORS for the Vercel URL: done, see below.
-5. Port analytics: PostHog, Meta Pixel, Google tag AW-18247964071, gated on CookieYes consent, suppressed on Kids URLs, no identify, no session recording. **PostHog and the consent part: done in round 14, behind our own banner (not CookieYes); see below. Meta Pixel and Google tag are still open.**
+5. Port analytics: PostHog, Meta Pixel, Google tag AW-18247964071, gated on CookieYes consent, suppressed on Kids URLs, no identify, no session recording. **PostHog and the consent part: done in round 14, behind our own banner (not CookieYes). Meta Pixel and Google tag: done in round 21, behind the same banner, with their IDs in Studio (the Google tag is now Google Ads' container GTM-M3DNQW3T, which sends to AW-18368889206, not AW-18247964071); see below. Left for the owner after the merge: the part 7 write, and the two Google Ads conversion actions.**
 6. Stop before staging domain, content migration and DNS cutover.
 
 - Design drift fixes (step 1) and the favicon (app/icon.svg from the TGI mascot). See the list below for what changed.
 - Task B, games backend: games now carry facts (age range, minutes, players, cost, offline, no reading, platforms, skills, feels like, when, moments, show on) and lib/derive.ts turns them into filters, badges, the "Builds" line (now the skills line, round 12) and sort order. filterOption documents and sanity/groups.ts are gone. New skill and whenOption documents. Spreadsheet import at scripts/import-games.mts. Seed rewritten to the new model. Studio lists Games, Teacher moments, Skills, When options.
 
 - 2026-10-19: Vercel is connected and live. Production domain: https://thinkinggames-web.vercel.app/. Main deploys on every merge. The Sanity webhook points to /api/revalidate on that domain, so a publish in Studio goes live in seconds without a redeploy. **To check a deploy, fetch the production domain and look at what it serves; do not rely on GitHub commit statuses or check runs** (Vercel posts none on this repository).
+- 2026-12-07, round 21, **the Google tag and the Meta Pixel, behind the cookie banner.** From brief R21. Nothing a visitor sees changes. Both load only for a visitor who pressed Accept, on `thinkinggames.com` or `www.thinkinggames.com`, with no Global Privacy Control, while "Tracking and cookie banner" is switched on: the same gate as PostHog, with no switch of their own. Each has its ID in Studio and is not loaded while its ID is empty, so until the part 7 write the site is as on `main` (checked). **Nothing was written to the production dataset**: the build and the checks only read it, and the part 7 script ran as a dry run. Evidence: `docs/screenshots/round21/evidence.md`.
+  - **Files.**
+    - New:
+      - `lib/ad-ids.ts`: the four Studio fields, their shapes and the review mode's test IDs.
+      - `lib/ads.ts`: everything that knows about Google and Meta. Only `lib/analytics.ts` imports it.
+      - Tests: `lib/ads.test.mts`, `lib/ads-browser.test.mts` and `lib/audience.test.mts`.
+      - `scripts/ads/write.mts`: the part 7 write, a dry run by default.
+      - `docs/screenshots/round21/`.
+    - Changed:
+      - `lib/analytics.ts`: starts and stops the tags with PostHog, hands them every event and page, and adds `clearTrackingStorage`.
+      - The consent files: `components/consent/store.ts`, `components/consent/ConsentBanner.tsx` and `components/consent/load.ts`. The IDs are read with the switch and passed to the banner, which starts tracking.
+      - `app/(site)/layout.tsx` and `app/not-found.tsx`.
+      - Sanity: `sanity/schemas.ts`, `sanity/queries.ts` and `sanity/types.ts`.
+      - `lib/audience.ts` (`audiencePath`), `middleware.ts` and `components/WelcomeDialog.tsx`.
+      - `README.md`.
+    - **No component calls Google or Meta.** Components still call `track()`.
+  - **Studio: Tracking and cookie banner → Advertising tags.**
+    - **Google tag ID**: `GTM-…`, `GT-…`, `AW-…` or `G-…`.
+    - **Google Ads conversion: a parent opens a game**: the conversion action's "send to" value, `AW-…/…`.
+    - **Google Ads conversion: a teacher opens a game**: the same, for teachers.
+    - **Meta Pixel ID**: digits only.
+
+    Each field has a one-line description, and a value of the wrong shape is an error in Studio that names the shape. Empty means off. Spaces around a value are ignored. If a wrong-shaped value gets in anyway (through the API), the site treats it as empty.
+  - **The Google tag.** It is loaded the way Google Ads gave it: `https://www.googletagmanager.com/gtm.js?id=GTM-…` and `gtag('js', new Date())`. Before both, `gtag('consent', 'default', …)` grants `ad_storage`, `ad_user_data`, `ad_personalization` and `analytics_storage`; it only runs after Accept. An ID that is not `GTM-` loads `gtag/js?id=…` and adds `gtag('config', id)`.
+    - **What the container does (`GTM-M3DNQW3T`, read from `gtm.js`).** It has one destination, the Google Ads account **AW-18368889206**, with its own page-view tag, and it counts the page it starts on. It has no history trigger, so it does not count moves that don't reload the page.
+    - **So the site counts those moves**: `gtag('event', 'page_view', { page_location })`, once per move to another page.
+    - **The result, checked:** one page view per page. A move with the pills, browser Back, a reload and a first load each count once. A change of the query string or hash does not count. Nor does the pop-up's `/` → `/parents`, which PostHog doesn't count as a new page either.
+  - **The Meta Pixel.**
+    - **The calls.** The standard base code, then `fbq('set', 'autoConfig', false, id)`, then `fbq('init', id)` with the ID alone (no advanced matching), then `fbq('track', 'PageView')`. After that, one `PageView` on each move to another page, by the same rule as Google.
+    - **`fbq.disablePushState = true`.** Otherwise the Pixel counts a page view by itself on every change of address, including the pop-up's and a query change.
+    - **`fbq.allowDuplicatePageViews = true`.** Otherwise the Pixel drops the site's second `PageView` on the same page load. Doubles are prevented by the site's own rule.
+    - **`autoConfig` off.** This Pixel's settings in Meta turn on "automatic setup": button-click events, page metadata and **automatic advanced matching** (`AutomaticMatchingRegex`, `AutomaticMatchingAI`). Turning it off keeps "nothing else is sent". Checked: no automatic event and no `ud[…]` parameter on any hit.
+    - **No Conversions API in the site.** But see the gateway below.
+  - **A game opened (`card_clicked`).** Mapped by `gameOpenedCalls()` in `lib/ads.ts`, a pure function with tests. The persona is the one `card_clicked` carries: the page's audience, which is the Parents page (and `/`), the Teachers page, or an article's audience.
+
+    | Persona | Meta, in this order | Google |
+    |---|---|---|
+    | parent | `fbq('track', 'ViewContent', p)`, then `fbq('trackCustom', 'GameOpenedParent', p)` | `gtag('event', 'game_opened_parent', p)`, and `gtag('event', 'conversion', { send_to: <parent conversion>, ...p })` when that field is set |
+    | teacher | `fbq('track', 'ViewContent', p)`, then `fbq('trackCustom', 'GameOpenedTeacher', p)` | `gtag('event', 'game_opened_teacher', p)`, and the teacher conversion when set |
+
+    - **`p` is three properties:** `content_name` (the game), `content_category` (the site name, such as "PBS KIDS") and `persona` (`parent` or `teacher`). No value and no currency. A property with no value is left out.
+    - **A conversion is sent each time a game is opened**, not once per visitor. Google Ads' "Count" setting on the conversion action decides how they are counted.
+    - **Nothing else goes to Google or Meta.** Filters, searches, the Challenge, saves, the pop-up and `second_game_opened` stay in PostHog only. **PostHog's events do not change**; the review log is identical to `main`.
+  - **Decline after Accept.** Nothing more is sent: `track()` stops handing events on.
+    - **If the scripts have run:** Google gets `gtag('consent', 'update', …)` with all four denied, and Meta gets `fbq('consent', 'revoke')`.
+    - **If they haven't run yet:** their queued calls are taken back, so they never start.
+    - **Everything they keep is removed:** the cookies `_fbp`, `_fbc`, `_fbleid`, `_gcl_…` and `_ga…`, and the localStorage values `_gcl_ls` (Google) and `lastExternalReferrer`, `lastExternalReferrerTime` and `multiFbc` (Meta, as seen in the checks).
+    - **The same removal also runs with Global Privacy Control, and on any page load with a "declined" choice**, as for PostHog's values. This clears what the old site left.
+    - **Accepting again switches both on without a reload.** Google gets consent granted again and Meta gets `fbq('consent', 'grant')`. A page the visitor moved to while declined is counted once. After a reload, the scripts load again.
+  - **Review mode (`?analytics=debug`, not on the production host).** After Accept, every call is written to the console as `[google] …` or `[meta] …` with its arguments, and neither script is loaded or requested. The calls use test IDs: `GTM-TEST000`, `000000000000000`, and `AW-000000000/TestParent` and `/TestTeacher`. They are used even when Studio's fields are empty, so the mapping can be reviewed on a preview before the IDs are set. The full log is in the evidence.
+  - **Part 6: an ad's parameters survive the home address.**
+    - **The redirect.** `middleware.ts` sends a returning visitor from `/` to their audience page with the query string, e.g. `/?gclid=…` → `/teachers?gclid=…` (307, `no-store`).
+    - **The pop-up.** "I'm a parent" changes the address to `/parents?…`, and "I'm a teacher" links to `/teachers?…`. Both go through `audiencePath()` in `lib/audience.ts`, with tests, including the redirect's URL.
+    - **Why.** The Google tag reads `gclid`, and the Pixel `fbclid`, from the address of the page they start on.
+  - **Limits.**
+    1. **Nothing before consent.** A visitor who arrives from an ad, moves to another page and only then accepts has lost the click id from the address. Their later game opens are then not linked to the ad.
+    2. **Some visitors are never counted:** those who decline or send Global Privacy Control, and most visitors with an ad blocker. They do not reach Google or Meta at all.
+    3. **A pop-up choice clicked before the page's script has run** (the first few hundred milliseconds) follows the plain link, `/parents` or `/teachers`, without the query string. `/` is a static page, so its HTML cannot hold the query. The returning visitor's redirect always keeps it.
+    4. **No server-side sending.** Everything goes from the visitor's browser.
+    5. **On a Vercel preview** the tags never load (not the production host); use the review mode there.
+  - **Checks.** The typecheck, 158 tests (32 new) and the production build pass, against production content read only.
+    - **How the browser checks ran.** Headless Chromium, against production builds served as `thinkinggames.com`. The real `gtm.js` and `fbevents.js` were fetched. Every request to a Google, Meta, gateway or PostHog address was caught and answered locally, and recorded twice: by Playwright, and by Chrome's own network record. The session's network allowed none of those addresses, so nothing reached them.
+    - **Before a choice, after Decline, and with GPC:** 0 requests to any of those addresses, no ad cookie, no stored value, no script.
+    - **After Accept:** each platform got exactly what is listed above. One page view per page. Both names and the conversion (with test labels) per game. No user data.
+    - **Accept, then Decline:** nothing more sent and everything removed, on the same page and across pages. Accept again works without a reload.
+    - **Both IDs empty:** the same as `main` at every step (requests, cookies, storage, scripts, globals).
+    - **The PostHog review log:** identical to `main`.
+    - **Part 6:** as described above, where `main` dropped the query.
+    - **Pixels.** `/teachers` and `/parents` at 390 and 1280px: identical to `main` (0 different pixels, 4 of 4). With both tags loaded after Accept, also 0 different pixels; the tags add only `<script>` elements.
+  - **Differs from the brief / choices it left open.**
+    - **"Send in a way that is not lost."** Neither library has a transport setting for this. Google's tag already sends with `sendBeacon` or a keep-alive `fetch`. The Pixel sends an image request, plus its gateway copy with `fetch`. A game opens in a new tab, so the page that sends stays open, and every hit was sent in every run. No transport option was added.
+    - **`autoConfig` off and `allowDuplicatePageViews` on** are not in the brief. They are there to keep "nothing else is sent" and "one PageView per page, no doubles" (see the Meta Pixel above).
+    - **Not counted as a new page:** a change of query string or hash, and the pop-up's `/` → `/parents`. Both follow the rule PostHog already uses.
+    - **What Decline removes goes beyond rule 6.** The rule names `_fbp`, `_fbc`, `_gcl_*` and `_ga*`. The removal also takes Meta's `_fbleid` cookie and the localStorage values both scripts were seen to write.
+    - **The review mode always uses the test IDs**, even when Studio's fields are set.
+  - **For the owner (found in the checks; nothing changed for these).**
+    - **The Google Ads account is AW-18368889206.** That is the destination of container `GTM-M3DNQW3T`, not AW-18247964071 (open item 5). The two conversion actions must be made in AW-18368889206's account, and their "send to" values start with `AW-18368889206/`.
+    - **The Pixel's Conversions API Gateway is on in Meta.** The Pixel's settings make it also post every event (with the `_fbp` value, the click id and the page address) to the gateway at `w2-c9dea2a81a9e4d3c963d5887958afeb5.ecs.eu-west-1.on.aws`, which passes it to Meta's Conversions API. It only receives what the Pixel sends, so it follows the same consent; nothing went to it before Accept or after Decline. The site has no Conversions API code. If "no Conversions API" is meant to cover this too, turn the gateway off in Meta's settings for the Pixel. (The Pixel's script also has an undocumented `skipOpenbridge` switch; it was not used or tried here.)
+    - **Automatic matching is on in both accounts.** Meta's Events Manager has "Automatic advanced matching" on. Google's container has automatic detection of user-provided data (email, phone, address) on. The site turns Meta's off in code, and no user data was seen on any Google or Meta hit. For certainty, switch both off in the accounts.
+    - **The privacy policy** already lists both tools (round 14). No content was changed this round.
+  - **After the merge.**
+    1. Once the deploy is live, run `node --env-file-if-exists=.env.local scripts/ads/write.mts`. This dry run shows the switch and the four fields now and what would change.
+    2. Then run the same command with `--write`. It writes only `googleTagId` = `GTM-M3DNQW3T` and `metaPixelId` = `1599321374478691`, only if the document has not changed since it was read, and reads them back. The conversions stay empty. (Or type the two values into Studio by hand.)
+    3. Within seconds the site loads both tags for visitors who accept.
+    4. Check them in Meta's Events Manager → Test events (open `https://thinkinggames.com`, Accept, open a game on each page) and in Google's Tag Assistant (`tagassistant.google.com`, connect `https://thinkinggames.com`).
+    5. Then create the two conversion actions in Google Ads and paste their "send to" values into Studio (below).
+  - **How to add a conversion later.**
+    1. In Google Ads: Goals → Conversions → **New conversion action** → Website.
+    2. Set it up manually with code ("Use Google tag" / event snippet). Choose the category and the "Count" setting there.
+    3. The snippet shows `send_to: 'AW-18368889206/AbC…'`. Copy that value into Studio: "Google Ads conversion: a parent opens a game" or "… a teacher opens a game". Then publish. No code change or deploy is needed: the site sends it from the next page load on.
+    4. A conversion on anything other than a game opened needs code: a line in `adCalls()` in `lib/ads.ts`, a test in `lib/ads.test.mts`, and a field next to the others in `lib/ad-ids.ts` and `sanity/schemas.ts`.
 - 2026-11-30, round 20, **one new analytics event: `second_game_opened`, the second different game a visitor opens.** From brief R20. The trigger for a PostHog survey the owner sets up in PostHog (nothing about the survey is in this repo). Nothing a visitor sees changes; the event is part of tracking, so it is behind the "Tracking and cookie banner" switch and behind consent, with no switch of its own. **Nothing was written to the production dataset** (the build and the checks only read it). Evidence: `docs/screenshots/round20/evidence.md`.
   - **Files.** Changed: `lib/analytics.ts` (the rule, the memory, `trackGameOpened`, one name added to what `clearPostHogStorage` removes, `second_game_opened` added to the beacon events), `components/GameLink.tsx` (calls `trackGameOpened` right after `card_clicked`), `lib/analytics.test.mts`, `README.md` (an "Analytics events" list, which it did not have). New: `lib/analytics-second-game.test.mts`, `docs/screenshots/round20/`.
   - **The event.** `second_game_opened`, sent right after the `card_clicked` of the second **different** game (a different `game_id`) this browser opens, once per browser and never again. Counted across the whole site (Teachers moments and search, Parents, the saved list, articles: every game button is `GameLink`), across pages and visits. Properties: `game`, `game_id`, `program`, `persona`, `surface`, taken from that `card_clicked` (a `program` it left out is left out here too), plus `site_version` like every event. `card_clicked` is unchanged and sent first. Sent with the beacon transport, like `card_clicked`, since it is the same click that opens a new tab. PostHog fires survey triggers before it chooses how to send, so the beacon does not delay the survey (checked).
@@ -261,7 +352,7 @@ Running record of what is done, what is open, and decisions made. Updated in eac
     `card_clicked`, `challenge_clicked` and `brand_clicked` use the beacon transport. `card_clicked` keeps `program`, `persona` and `external_url` as the PostHog project already has them.
   - **Two measurement limits.** (1) Nothing is recorded before consent. A persona chosen before accepting is not counted as a `persona_selected` event, though every later event carries `persona`. (2) Visitors who decline, or whose browser sends Global Privacy Control, are not counted at all.
   - **Review off production: `?analytics=debug`.** On any host that is not the production domain (a Vercel preview, localhost), adding `?analytics=debug` to an address shows the banner and the "Cookie settings" link and, after Accept, writes every event and each `$pageview` to the browser console (`[analytics debug] …`) instead of sending it. It never loads PostHog and sends nothing. It is remembered for the tab; `?analytics=off` leaves it. `?analytics=debug-gpc` is the same as a browser that sends Global Privacy Control. On the production domain these are ignored. For this to be usable before the switch is turned on, **Vercel preview deployments count as switched on** (as the saved list does); without the parameter a preview shows nothing of this feature.
-  - **Adding Meta Pixel and Google tag later.** Both go in `lib/analytics.ts` and nowhere else: load them in `startAnalytics()` (it runs only once the visitor has accepted, on the production domain, with no Global Privacy Control) and switch them off and remove their cookies in `stopAnalytics()`, next to PostHog. Send their conversion from `track()` (for example on `card_clicked`), so components do not change. The banner text already mentions advertising; the privacy policy already lists both.
+  - **Adding Meta Pixel and Google tag later: done in round 21** (above), as planned here: they start in `startAnalytics()` and stop in `stopAnalytics()`, next to PostHog, and `track()` hands them `card_clicked`; the code that knows about them is `lib/ads.ts`, which only `lib/analytics.ts` imports. The banner text already mentions advertising; the privacy policy already lists both.
   - **Checks.** Typecheck, 72 tests (23 new, `lib/analytics.test.mts`: `track()` without consent, the consent state from cookie, GPC and host, the property builders) and the production build pass. In a browser, with the switch laid over production content in memory and every PostHog request caught and answered locally (nothing reached PostHog): before any choice, after Decline, with GPC, and on a `vercel.app` host, 0 requests to a PostHog address, the library file never fetched, no PostHog cookie or stored value; after Accept, one `$pageview` per page and each event once with its properties. The tables are in `docs/screenshots/round14/evidence.md`, with screenshots of the banner alone, over the pop-up and reopened, at 390 and 1280px. Keyboard only, at both widths: the banner is reached and used in all three.
   - **Differs from the brief / choices the brief left open.**
     - **The `Cookie Banner` design file was not in the session or the repository**, so the banner is built from the brief's values and text. Two things had no value and are a choice: with Global Privacy Control, "Cookie settings" shows the GPC text and one full-width **Close** button; and in "Cookie settings" pressing the current choice again, or Esc, closes the banner without changing anything.

@@ -60,7 +60,7 @@ export const articlesQuery = groq`*[_type == "article" && defined(slug.current)]
 export const privacyPageQuery = groq`*[_type == "privacyPage"][0]{ _updatedAt, title, updated, body, seo }`
 
 // ---- Tracking and cookie banner (round 14) ----
-export const trackingQuery = groq`*[_type == "tracking"][0]{ enabled, text, acceptLabel, declineLabel, gpcText }`
+export const trackingQuery = groq`*[_type == "tracking"][0]{ enabled, text, acceptLabel, declineLabel, gpcText, googleTagId, googleParentConversion, googleTeacherConversion, metaPixelId }`
 
 // ---- Search and share (round 19) ----
 // The words of the three share pictures (lib/share-picture.tsx): the Teachers and Parents headlines, and the

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { Highlight } from './Highlight'
 import { toPersona, track, whenTracking } from '@/lib/analytics'
-import { rememberAudience } from '@/lib/audience'
+import { audiencePath, rememberAudience } from '@/lib/audience'
 import type { WelcomePopup } from '@/sanity/types'
 
 const MASCOT = { teachers: 'mascot-teacher.svg', parents: 'mascot-parent.svg' } as const
@@ -15,11 +15,16 @@ const MASCOT = { teachers: 'mascot-teacher.svg', parents: 'mascot-parent.svg' } 
  * Both remember the choice. Closing it any other way remembers nothing, so it is back on the next visit to `/`.
  * While it is open the page behind is inert and does not scroll (the scroll lock is CSS: body:has(.welcome-backdrop)).
  * The cookie banner (round 14) stays usable over it: it is not inert, and the Tab key goes round the pop-up and the banner together.
+ * Both choices keep the address's query string (round 21), so an ad's `utm_…`, `gclid` and `fbclid` survive.
  */
 export function WelcomeDialog({ popup, children }: { popup: NonNullable<WelcomePopup>; children: React.ReactNode }) {
   const [open, setOpen] = useState(true)
   const dialogRef = useRef<HTMLDivElement>(null)
   const pageRef = useRef<HTMLDivElement>(null)
+  // The address's query string, for the Teachers link (round 21). Read after the first render, so the server's HTML
+  // and the browser's first render are the same.
+  const [search, setSearch] = useState('')
+  useEffect(() => setSearch(window.location.search), [])
 
   // `method` is how it was closed without a choice (×, Esc or the backdrop): the `welcome_popup_dismissed` event.
   const close = (method?: 'close' | 'escape' | 'backdrop') => {
@@ -94,7 +99,7 @@ export function WelcomeDialog({ popup, children }: { popup: NonNullable<WelcomeP
                 {popup.panels.map((p) => (
                   <Link
                     key={p.persona}
-                    href={`/${p.persona}`}
+                    href={audiencePath(p.persona, search)}
                     className={`choice ${p.persona}`}
                     onClick={(e) => {
                       rememberAudience(p.persona)
@@ -102,7 +107,7 @@ export function WelcomeDialog({ popup, children }: { popup: NonNullable<WelcomeP
                       if (p.persona !== 'parents') return
                       // Already on the Parents page: stay, and only change the address.
                       e.preventDefault()
-                      window.history.replaceState(null, '', '/parents')
+                      window.history.replaceState(null, '', audiencePath('parents', window.location.search))
                       close()
                     }}
                   >

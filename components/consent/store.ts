@@ -5,9 +5,10 @@
 // so until then, and whenever the feature is switched off, it is "off" and nothing shows.
 
 import { useSyncExternalStore } from 'react'
+import type { AdIds } from '@/lib/ad-ids'
 import {
   NO_CONSENT,
-  clearPostHogStorage,
+  clearTrackingStorage,
   consentCookie,
   consentState,
   debugFlag,
@@ -26,6 +27,8 @@ const DEBUG_KEY = 'tg_analytics_debug'
 
 let view: ConsentView = OFF
 let started = false
+// The advertising tags' IDs from Studio (round 21), handed to lib/analytics when tracking starts.
+let ads: AdIds = {}
 // The "Cookie settings" button that opened the banner, so focus can go back to it.
 let opener: HTMLElement | null = null
 const listeners = new Set<() => void>()
@@ -59,16 +62,21 @@ function read(): Consent {
   })
 }
 
-/** Called by the banner when it loads: only then is the feature on. Starts tracking for a visitor who already accepted. */
-export function initConsent() {
+/**
+ * Called by the banner when it loads: only then is the feature on. Starts tracking for a visitor who already accepted.
+ * `adIds`: the advertising tags' IDs from Studio (round 21); empty ones are not loaded.
+ */
+export function initConsent(adIds: AdIds = {}) {
   if (started) return
   started = true
+  ads = adIds
   const consent = read()
   set({ consent, settings: false })
   if (consent.mode === 'off') return
-  if (consent.capture) startAnalytics(consent.mode)
-  // Declined, or Global Privacy Control: anything PostHog left in this browser earlier (the old site used it too) goes.
-  else if (consent.gpc || consent.choice === 'declined') clearPostHogStorage()
+  if (consent.capture) startAnalytics(consent.mode, ads)
+  // Declined, or Global Privacy Control: anything PostHog, the Google tag or the Meta Pixel left in this browser
+  // earlier (the old site used all three) goes.
+  else if (consent.gpc || consent.choice === 'declined') clearTrackingStorage()
 }
 
 /** Accept or Decline. Kept for 12 months in the `tg_consent` cookie. */
@@ -77,7 +85,7 @@ export function choose(choice: Choice) {
   document.cookie = consentCookie(choice)
   const consent = read()
   set({ consent, settings: false })
-  if (consent.mode !== 'off' && consent.capture) startAnalytics(consent.mode)
+  if (consent.mode !== 'off' && consent.capture) startAnalytics(consent.mode, ads)
   else stopAnalytics()
 }
 

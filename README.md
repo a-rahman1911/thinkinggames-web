@@ -84,7 +84,61 @@ PostHog, behind the cookie banner (round 14): nothing is captured until the visi
 
 `card_clicked`, `second_game_opened`, `challenge_clicked` and `brand_clicked` use the beacon transport.
 
-**`second_game_opened` and what the browser remembers.** To know which game is the second, the browser keeps `tg_games_opened` in localStorage (the first game's id, then only that the event was sent). It is written only after the visitor accepts, so games opened before accepting do not count. Declining (or Global Privacy Control) removes it with PostHog's own values (`clearPostHogStorage`), and a visitor who accepts again starts from zero. In the review mode it is kept for the page only. The rule is `secondGame()` in `lib/analytics.ts`, with tests.
+**`second_game_opened` and what the browser remembers.** To know which game is the second, the browser keeps `tg_games_opened` in localStorage (the first game's id, then only that the event was sent). It is written only after the visitor accepts, so games opened before accepting do not count. Declining (or Global Privacy Control) removes it with PostHog's own values (`clearTrackingStorage`), and a visitor who accepts again starts from zero. In the review mode it is kept for the page only. The rule is `secondGame()` in `lib/analytics.ts`, with tests.
+
+## Advertising tags: Google tag and Meta Pixel (round 21)
+
+They are loaded only for a visitor who accepted cookies, only on `thinkinggames.com`, and only while "Tracking and cookie banner" is switched on: the same gate as PostHog, with no switch of their own. Before a choice, after Decline, with Global Privacy Control, on Vercel previews and on localhost there is no Google or Meta script, request, cookie or stored value. The code that knows about them is `lib/ads.ts`, which only `lib/analytics.ts` imports; components keep calling `track()`. Details and checks: `docs/STATUS.md`, round 21.
+
+**The four fields.** Studio → Tracking and cookie banner → **Advertising tags**. A value of the wrong shape is refused there. An empty field means that tag or conversion is off.
+
+| Field | Shape | What it does |
+|---|---|---|
+| Google tag ID | `GTM-…`, `GT-…`, `AW-…` or `G-…` | Loads the Google tag (`GTM-M3DNQW3T` is the container Google Ads gave) |
+| Google Ads conversion: a parent opens a game | `AW-…/…` (the conversion action's "send to") | Sent with each game opened as a parent |
+| Google Ads conversion: a teacher opens a game | `AW-…/…` | Sent with each game opened as a teacher |
+| Meta Pixel ID | digits | Loads the Pixel |
+
+**What is sent, and when.**
+- **On Accept, the tag files load.** Google gets `gtag('consent','default', …granted)` and `gtag('js', new Date())`. Meta gets `fbq('set','autoConfig',false,id)`, `fbq('init',id)` and a `PageView`.
+- **Pages.** Each page is counted once: the first page by the tags themselves, and each move between pages without a reload by the site (`page_view` for Google, `PageView` for Meta). A change of query string, or the pop-up's `/` → `/parents`, is not a new page.
+- **A game opened (`card_clicked`):**
+
+  | Persona | Meta | Google |
+  |---|---|---|
+  | parent | `ViewContent`, then `GameOpenedParent` | `game_opened_parent`, plus a `conversion` to the parent "send to" if set |
+  | teacher | `ViewContent`, then `GameOpenedTeacher` | `game_opened_teacher`, plus the teacher conversion if set |
+
+  Every call carries `content_name` (the game), `content_category` (the site name) and `persona`. There is no value and no currency. The mapping is `gameOpenedCalls()` in `lib/ads.ts`, with tests.
+- **Nothing else.** No other event goes to Google or Meta, and there is no advanced matching. The site has no Conversions API code (but see the gateway note in STATUS).
+- **Decline after Accept stops both at once.** Google gets consent updated to denied, and Meta gets `fbq('consent','revoke')`. Their cookies (`_fbp`, `_fbc`, `_fbleid`, `_gcl_…`, `_ga…`) and stored values (`_gcl_ls`, `lastExternalReferrer`, `lastExternalReferrerTime`, `multiFbc`) are removed with PostHog's. Accepting again switches both back on without a reload.
+- **Review mode.** `?analytics=debug` on a preview or localhost writes every call to the console as `[google] …` or `[meta] …`, with test IDs, and loads neither script.
+
+**Limits.** A visitor who declines, sends Global Privacy Control or blocks ads is not counted. A click id (`gclid`, `fbclid`) is read from the address of the page where the visitor accepts; it is lost if they move to another page first. Coming in at `/`, the query string is kept through the redirect and the welcome pop-up (`audiencePath()` in `lib/audience.ts`).
+
+**Adding a conversion later.**
+1. In Google Ads, create the conversion action: Goals → Conversions → New conversion action → Website → set it up with code / event snippet.
+2. Copy its `send_to` value (`AW-18368889206/…`) into the parent or teacher field in Studio, and publish. No deploy is needed.
+3. A conversion on another action needs code: a case in `adCalls()` in `lib/ads.ts`, a field in `lib/ad-ids.ts` and `sanity/schemas.ts`, and a test.
+
+**Setting the IDs** (once, after round 21 is deployed):
+
+```bash
+node --env-file-if-exists=.env.local scripts/ads/write.mts
+```
+
+That dry run shows what would change. Then the write:
+
+```bash
+node --env-file-if-exists=.env.local scripts/ads/write.mts --write
+```
+
+The write sets `googleTagId` and `metaPixelId` only. After that the IDs are edited in Studio.
+
+**Differs from the brief.**
+- Meta's "automatic setup" is switched off (`autoConfig`), and the Pixel's own history page views are off.
+- Decline also removes Meta's `_fbleid` cookie and both tags' localStorage values.
+- No transport setting was added: both libraries already send with `sendBeacon` or a keep-alive `fetch` where they can, and a game opens in a new tab, so the page sending stays open.
 
 ## Importing games from the spreadsheet
 
@@ -168,6 +222,7 @@ node --env-file-if-exists=.env.local scripts/migrate-audience.mts
 - `lib/seo.ts`: the search-and-share rules: title, description, the share pictures' sizes, colours and line breaking (unit tests); `lib/metadata.ts` turns them into each page's metadata
 - `lib/share-picture.tsx` and `app/og/[name]/route.tsx`: the three share pictures, `/og/teachers.png`, `/og/parents.png`, `/og/site.png`, drawn with `next/og` from the Inter files in `assets/fonts/` and the SVGs in `public/brand/`
 - `lib/analytics.ts`: consent, `track()`, what each event carries, and the `second_game_opened` rule (unit tests); `components/consent/`: the cookie banner and "Cookie settings"; `components/GameLink.tsx`: the game button that sends `card_clicked` and `second_game_opened`
+- `lib/ads.ts`: the Google tag and the Meta Pixel (loading, consent, pages, what a game opened sends; unit tests and a stand-in browser test); `lib/ad-ids.ts`: the four Studio fields and their shapes; `scripts/ads/write.mts`: the one-time write of the two IDs (dry run by default)
 - `lib/structured-data.ts` and `components/seo/JsonLd.tsx`: the JSON-LD (WebSite and Organization on every page, the games as an ItemList on Teachers and Parents; unit tests)
 
 ## Not yet done (Phase 6)
