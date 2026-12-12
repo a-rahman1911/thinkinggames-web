@@ -28,13 +28,14 @@ Running record of what is done, what is open, and decisions made. Updated in eac
     - New:
       - `lib/banner-tally.ts`: the tally's fixed lists, the browser's sender and the server's checks.
       - `app/api/banner/route.ts`: the endpoint. It only calls `answerTally()`.
+      - `lib/relay.ts`: where each relay path goes, and the headers passed on (the browser's, minus its cookies).
       - Tests: `lib/banner-tally.test.mts` and `lib/relay.test.mts`.
       - `docs/screenshots/round22/`.
     - Changed:
       - `lib/analytics.ts`: `consentState()` takes `askFirst`; `bannerSetup()` reads the three new fields; PostHog starts with `api_host: '/relay'`.
       - The consent files: `components/consent/load.ts`, `store.ts` and `ConsentBanner.tsx`.
       - `app/(site)/layout.tsx`, `app/not-found.tsx` and `app/globals.css` (the bar, and room for it).
-      - `next.config.mjs` (the rewrites, and the trailing-slash redirect kept off `/relay`) and `app/robots.ts`.
+      - `middleware.ts` (it now also runs the relay), `next.config.mjs` (the trailing-slash redirect kept off `/relay`) and `app/robots.ts`.
       - Sanity: `sanity/schemas.ts`, `sanity/queries.ts` and `sanity/types.ts`.
       - `lib/analytics.test.mts` and `README.md`.
   - **Studio: Tracking and cookie banner.** The document keeps its title. Every field is read with the banner's texts, so a publish goes live without a deploy.
@@ -77,28 +78,31 @@ Running record of what is done, what is open, and decisions made. Updated in eac
     - **Asking on (how it ships)** is exactly as before: the four states match `main` in the review mode, and live nothing loads before Accept.
     - **Asking off.** On the production hosts, PostHog, the Google tag and the Meta Pixel start on load for every visitor except those with GPC or `tg_consent=declined`. For those, nothing loads and the tracking storage is cleared. The banner never shows by itself. "Cookie settings" opens it, and for a visitor who has not chosen it says "Tracking is on unless you decline." in place of "Your choice now: …", with Accept marked as the current choice. Decline stops all three at once (Google consent denied, Meta revoke), clears their cookies and stored values, and stores `tg_consent=declined` for 12 months. Accept stores `accepted`. The review mode follows the same rules.
   - **The relay.**
-    - **Rewrites in `next.config.mjs`, from PostHog's Next.js guide (US):** `/relay/static/…` and `/relay/array/…` go to `us-assets.i.posthog.com`, and the rest of `/relay/…` goes to `us.i.posthog.com`.
+    - **In `middleware.ts`, as in PostHog's guide "Next.js proxy file reverse proxy" (US),** with the logic in `lib/relay.ts`. `/relay/static/…` and `/relay/array/…` go to `us-assets.i.posthog.com`, and the rest of `/relay/…` goes to `us.i.posthog.com`. The path (trailing slash included) and the query go on as sent.
+    - **No cookies go to PostHog.** The browser's request goes on with its headers minus Cookie, and with PostHog's host name.
+      - PostHog needs none of the site's cookies: posthog-js sends the visitor's IDs in each request's body or query and reads its own `ph_…` cookie in the browser. PostHog's own proxy guides drop every cookie too.
+      - Checked: the browser sent `tg_consent`, `tg_audience`, `_ga`, `_fbp` and PostHog's own cookie with all 14 relay requests of a visit, and none of the 14 that reached PostHog's hosts had a Cookie header. `distinct_id`, `$device_id` and `$session_id` stayed the same across a reload.
+      - The guide also drops an `Authorization` header unless it holds a PostHog key. Browsers send none to this site (it has no login), so the relay leaves that header alone.
+    - **Why the middleware, not the rewrites of the first version:** rewrites in `next.config.mjs` cannot change the headers they pass on. They are gone, so nothing can reach PostHog around the middleware.
     - **PostHog starts with** `api_host: '/relay'` and `ui_host: 'https://us.posthog.com'`.
     - **The redirect.** The site's own trailing-slash redirect (`/:path+/` → `/:path`) now leaves `/relay/…` alone: `/teachers/` still gets a 308 and `/relay/e/` does not (checked with requests, and in `lib/relay.test.mts`).
     - **robots.txt** on production disallows `/studio` and `/relay`.
     - **Nothing is requested from `/relay` before tracking is allowed.**
     - **Checked live** (the production host name pointed at a local build, PostHog's two hosts at a local stand-in with its own certificate):
       - After Accept, the browser asked only `/relay`, never a `posthog.com` address.
-      - `$pageview`, `card_clicked`, `second_game_opened` and `survey shown` arrived, and the stand-in's NPS survey showed after the second game.
+      - `$pageview`, `card_clicked`, `second_game_opened` and `survey shown` arrived, with no Cookie header, and the stand-in's NPS survey showed after the second game.
       - Google and Meta still load from their own hosts.
-    - **Cost.** On Vercel the relay's traffic counts toward data transfer and edge requests. Session recording is off on this site, so it is only events, config and survey files.
+    - **Cost.** On Vercel each relay request is a middleware run (an edge request), and its traffic counts toward data transfer. Session recording is off on this site, so it is only events, config and survey files.
   - **Checks.**
-    - `npm test`: 184 pass.
+    - `npm test`: 187 pass.
     - `npx tsc --noEmit`: clean.
     - `next build` passes on `main` and on this branch with three content variants. Its "Linting and checking validity of types" step passed. The repo has no ESLint config and no lint script, so there is no separate lint run.
   - **Differs from the brief, or was decided here.**
     - **The bar's class name** is `consent-wide` (see above).
-    - **A third rewrite, `/relay/array/…`,** as in PostHog's guide: it serves PostHog's remote config with the right cache headers.
+    - **The relay is in `middleware.ts`, not in `next.config.mjs` rewrites** as the brief says, so that it passes on no cookies (asked for after the first version of this PR). It sends `/relay/array/…` to the asset host, as PostHog's guides do: that is PostHog's remote config.
     - **An answer from "Cookie settings" counts** if it was given while the banner was still showing by itself (see the tally).
-    - **The trailing slash.** Next.js passes `/relay/e/` on as `/e` (no trailing slash). PostHog's guide uses the same rewrite, so every site that follows it sends `/e`.
     - **The fixed `distinct_id`.** PostHog's docs suggest a random ID per visit for anonymous events. The brief's fixed `banner-tally` is kept: with `$process_person_profile: false` no person is made, so read the tally as total counts.
   - **Found while checking, not changed.**
-    - **The relay passes the site's cookies on to PostHog.** That is the default in PostHog's guide: `tg_consent`, `tg_audience`, PostHog's own cookie, and Google's and Meta's cookies once they are set. This happens only once tracking is allowed, and PostHog does not use them. Removing them would need middleware on `/relay`.
     - **Visitor location.** Events now reach PostHog from Vercel's servers, and PostHog takes the country from the address Vercel passes on. That can't be tested here. **After the deploy, check that new events in PostHog still have a country.** If they all show the same place, say so.
     - **Clicks just before Decline are still sent.** When a visitor who accepted opens "Cookie settings" and declines, PostHog's next batch (about 3 seconds later) still carries the `$autocapture` of those two clicks. `main` does exactly the same, straight to PostHog (checked). Stopping it means emptying PostHog's queue on Decline: a separate change.
   - **After the merge (the owner, in Studio; no script).**

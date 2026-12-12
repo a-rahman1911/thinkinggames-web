@@ -168,7 +168,7 @@ Anything else, a body over 200 bytes, or a host other than production is dropped
 
 **Reading it.** PostHog → Product analytics → new Trends insight → event `consent_banner`, total count, broken down by `answer` (add `device`, `page` or `from_ad` as a second breakdown or a filter). Answer rate = (`accepted` + `declined`) ÷ `shown`; acceptance = `accepted` ÷ `shown`. `gpc` is counted on its own (those visitors never see the banner by itself). Visitors whose blocker stops `/api/banner` or the banner are not counted.
 
-**The relay.** `next.config.mjs` rewrites `/relay/static/…` and `/relay/array/…` to `us-assets.i.posthog.com` and the rest of `/relay/…` to `us.i.posthog.com` (PostHog's Next.js guide). PostHog starts with `api_host: '/relay'` and `ui_host: 'https://us.posthog.com'`. The trailing-slash redirect leaves `/relay/…` alone, and robots.txt disallows it. Nothing is requested from it before tracking is allowed. Google and Meta still load from their own hosts.
+**The relay.** `middleware.ts` passes `/relay/static/…` and `/relay/array/…` on to `us-assets.i.posthog.com` and the rest of `/relay/…` to `us.i.posthog.com` (PostHog's guide "Next.js proxy file reverse proxy"; the logic is `lib/relay.ts`, with tests). It forwards the browser's headers **minus its cookies**: PostHog needs none of them, because posthog-js sends the visitor's IDs in each request. Don't move it back to `next.config.mjs` rewrites: those can't drop headers. PostHog starts with `api_host: '/relay'` and `ui_host: 'https://us.posthog.com'`. The trailing-slash redirect leaves `/relay/…` alone, and robots.txt disallows it. Nothing is requested from it before tracking is allowed. Google and Meta still load from their own hosts.
 
 ## Importing games from the spreadsheet
 
@@ -253,6 +253,7 @@ node --env-file-if-exists=.env.local scripts/migrate-audience.mts
 - `lib/share-picture.tsx` and `app/og/[name]/route.tsx`: the three share pictures, `/og/teachers.png`, `/og/parents.png`, `/og/site.png`, drawn with `next/og` from the Inter files in `assets/fonts/` and the SVGs in `public/brand/`
 - `lib/analytics.ts`: consent, `track()`, what each event carries, and the `second_game_opened` rule (unit tests); `components/consent/`: the cookie banner and "Cookie settings"; `components/GameLink.tsx`: the game button that sends `card_clicked` and `second_game_opened`
 - `lib/ads.ts`: the Google tag and the Meta Pixel (loading, consent, pages, what a game opened sends; unit tests and a stand-in browser test); `lib/ad-ids.ts`: the four Studio fields and their shapes; `scripts/ads/write.mts`: the one-time write of the two IDs (dry run by default)
+- `lib/banner-tally.ts` and `app/api/banner/route.ts`: the cookie banner's anonymous tally (round 22; unit tests); `lib/relay.ts` and `middleware.ts`: the PostHog relay at `/relay`, which passes on no cookies (unit tests)
 - `lib/structured-data.ts` and `components/seo/JsonLd.tsx`: the JSON-LD (WebSite and Organization on every page, the games as an ItemList on Teachers and Parents; unit tests)
 
 ## Not yet done (Phase 6)

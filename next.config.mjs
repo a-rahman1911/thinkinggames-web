@@ -6,9 +6,9 @@ const OLD_ADDRESSES = [
   ['/contact', '/'],
 ]
 
-// Round 22: PostHog through the site's own address (PostHog's guide "Next.js rewrites reverse proxy", US cloud).
-// lib/analytics.ts starts PostHog with `api_host: '/relay'` (its POSTHOG_RELAY, which must be the same text; a test
-// checks). Nothing is asked of this path before tracking is allowed to start.
+// Round 22: the PostHog relay. middleware.ts passes `/relay/…` on to PostHog without the site's cookies
+// (lib/relay.ts); here it only has to be kept off the trailing-slash redirect. Must be the same text as POSTHOG_RELAY
+// in lib/relay.ts (a test checks).
 const RELAY = '/relay'
 
 /** @type {import('next').NextConfig} */
@@ -36,17 +36,8 @@ const nextConfig = {
         { source: `${source}/`, destination, permanent: true },
       ]),
       // Every address that ends in "/" loses it, except the relay's (round 22): PostHog's own addresses end in "/"
-      // (`/relay/e/`, `/relay/flags/`), and redirects run before rewrites, so a redirect there would break them.
+      // (`/relay/e/`, `/relay/flags/`), and redirects run before middleware.ts, so a redirect there would break them.
       { source: `/:path((?!${RELAY.slice(1)}/).+)/`, destination: '/:path', permanent: true },
-    ]
-  },
-  // Round 22: the relay. Assets and the remote config from PostHog's asset host; everything else (events, flags,
-  // surveys) from its main host. The two specific rules must come before the catch-all.
-  async rewrites() {
-    return [
-      { source: `${RELAY}/static/:path*`, destination: 'https://us-assets.i.posthog.com/static/:path*' },
-      { source: `${RELAY}/array/:path*`, destination: 'https://us-assets.i.posthog.com/array/:path*' },
-      { source: `${RELAY}/:path*`, destination: 'https://us.i.posthog.com/:path*' },
     ]
   },
 }

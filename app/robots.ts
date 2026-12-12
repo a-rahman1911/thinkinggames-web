@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next'
-import { POSTHOG_RELAY } from '@/lib/analytics'
+import { POSTHOG_RELAY } from '@/lib/relay'
 
 export default function robots(): MetadataRoute.Robots {
   // Block indexing on preview/staging deploys; only production is indexed.

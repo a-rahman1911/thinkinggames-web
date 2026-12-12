@@ -13,7 +13,8 @@ Checked on 2026-12-12 against production builds (`next build` + `next start`) of
 - **Review mode** (`?analytics=debug`, `debug-gpc`) on `localhost` for the design, keyboard and switch checks.
 - **Live checks.** `thinkinggames.com` was pointed at the local build, so tracking runs as on the production domain.
   - Every request to anything but the local server is intercepted, recorded and answered locally with an empty 204. The only exception is the site's pictures on `cdn.sanity.io` (read only), so the screenshots look as on the site.
-  - PostHog's two hosts (`us.i.posthog.com`, `us-assets.i.posthog.com`) were pointed, on this machine only, at a **local stand-in**. It has its own test certificate, trusted only by the local server. It records what arrives and serves PostHog's own SDK files from `node_modules`, a remote config, and a test NPS survey that triggers on `second_game_opened`. So the relay and the tally's server call really went out, and **nothing reached PostHog**.
+  - PostHog's two hosts (`us.i.posthog.com`, `us-assets.i.posthog.com`) were pointed, on this machine only, at a **local stand-in**. It has its own test certificate, trusted only by the local server. It records what arrives (every header name included) and serves PostHog's own SDK files from `node_modules`, a remote config, and a test NPS survey that triggers on `second_game_opened`. So the relay and the tally's server call really went out, and **nothing reached PostHog**.
+- **The relay without cookies (second pass).** P and O were rebuilt after the relay moved from `next.config.mjs` rewrites into `middleware.ts`, so it could drop the Cookie header. 5.6, the curl table and "Live, asking off" are from those builds. The other sections are from the first builds. They don't go through the relay or the middleware, except `/` with the audience cookie, checked again with curl.
 - The per-check scripts were run from a scratch folder and are not part of the PR.
 
 ## 5.1 Screenshots
@@ -197,10 +198,10 @@ Four visits: Parents from an ad (Accept, then "Cookie settings" → Decline); Te
 
 ### Live, asking off (build O, as thinkinggames.com, with the relay and the stand-in)
 
-- no choice: banner not shown; relay requests 4; events at PostHog's host: $pageview; Google/Meta files asked for: GET www.googletagmanager.com, GET connect.facebook.net; tally: none; to posthog.com from the browser: 0
-- accepted: banner not shown; relay requests 4; events at PostHog's host: $pageview; Google/Meta files asked for: GET www.googletagmanager.com, GET connect.facebook.net; tally: none; to posthog.com from the browser: 0
-- declined: banner not shown; relay requests 0; events at PostHog's host: none; Google/Meta files asked for: none; tally: none; to posthog.com from the browser: 0
-- GPC: banner not shown; relay requests 0; events at PostHog's host: consent_banner; Google/Meta files asked for: none; tally: gpc; to posthog.com from the browser: 0
+- no choice: banner not shown; relay requests 4; events at PostHog's host: $pageview; Google/Meta files asked for: GET www.googletagmanager.com, GET connect.facebook.net; tally: none; to posthog.com from the browser: 0; at the stand-in 4 requests, 0 with a Cookie header
+- accepted: banner not shown; relay requests 4; events at PostHog's host: $pageview; Google/Meta files asked for: GET www.googletagmanager.com, GET connect.facebook.net; tally: none; to posthog.com from the browser: 0; at the stand-in 4 requests, 0 with a Cookie header
+- declined: banner not shown; relay requests 0; events at PostHog's host: none; Google/Meta files asked for: none; tally: none; to posthog.com from the browser: 0; at the stand-in 0 requests, 0 with a Cookie header
+- GPC: banner not shown; relay requests 0; events at PostHog's host: consent_banner; Google/Meta files asked for: none; tally: gpc; to posthog.com from the browser: 0; at the stand-in 1 requests, 0 with a Cookie header
 
 ### Unit tests (`lib/analytics.test.mts`)
 
@@ -219,11 +220,11 @@ Four visits: Parents from an ad (Accept, then "Cookie settings" → Decline); Te
 - Other outside requests (answered locally): GET www.googletagmanager.com/gtm.js, GET connect.facebook.net/en_US
 - What the relay passed on to PostHog's hosts (stand-in):
   - GET us-assets.i.posthog.com/array/<token>/config.js
-  - POST us.i.posthog.com/e [$pageview]
+  - POST us.i.posthog.com/e/ [$pageview]
   - GET us-assets.i.posthog.com/static/1.450.0/surveys.js
-  - GET us.i.posthog.com/api/surveys
+  - GET us.i.posthog.com/api/surveys/
 - The `$pageview`: `$current_url` http://thinkinggames.com:3000/parents?gclid=TEST, `site_version` next, `$lib` web 1.450.0
-- Headers the relay passed on with an event: user-agent `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l…`, x-forwarded-for `undefined`, cookie `tg_consent=accepted`
+- Headers the relay passed on with an event: user-agent `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, l…`, x-forwarded-for `127.0.0.1`, cookie `none`
 
 **Two different games opened** (Play on the first two cards):
 - Events that reached PostHog's host through the relay: `card_clicked`, `$autocapture`, `card_clicked`, `second_game_opened`, `$autocapture`, `survey shown`
@@ -233,25 +234,40 @@ Four visits: Parents from an ad (Accept, then "Cookie settings" → Decline); Te
 - The stand-in NPS survey (triggered by `second_game_opened`) showed: **true** ("Close surveyHow likely are you to recommend Thinking Games to a friend?012345678910Not likelyVery likelySubmitSurvey by …")
 - From the browser to any posthog.com address, the whole visit: **0**
 
+**Cookies** (Accept, a reload and two games). The visitor also had `_ga`, `_fbp` and `tg_audience` set beforehand, as cookies of the kinds this site can carry (Google's and Meta's scripts, which set the first two, are answered locally here):
+- Requests from the browser to /relay: 14, of which 14 carried a Cookie header. The browser sent: `_fbp`, `_ga`, `ph_<token>_posthog`, `tg_audience`, `tg_consent`
+- Requests that arrived at PostHog's hosts (stand-in): 14, of which **0** had a Cookie header.
+- An event request as it arrived (`POST us.i.posthog.com/e/`), every header name: `accept`, `accept-encoding`, `cache-control`, `connection`, `content-length`, `content-type`, `host`, `origin`, `pragma`, `referer`, `user-agent`, `x-forwarded-for`, `x-forwarded-host`, `x-forwarded-port`, `x-forwarded-proto`
+- PostHog needs none of those cookies: the visitor's IDs in the 8 events ($pageview, card_clicked, $autocapture, second_game_opened, survey shown), across the reload: distinct_id **one value**, $device_id **one value**, $session_id **one value**. `$pageview` events: 2.
+
 **Decline, then a game and a move to Teachers:** relay requests from the browser: 1, the batch PostHog had queued with the `$autocapture` of the two clicks made before Decline ("Cookie settings" and "Decline" itself; `main` sends the same batch, see "Found while checking"). The game and the move to Teachers after it sent nothing; cookies left: tg_audience, tg_consent.
 
 **[The stand-in survey through the relay](9-relay-stand-in-survey-1440.png)**, after the second game.
 
 ### Requests to the relay and the redirect (build P, `curl`)
 
-| Request | Answer | What the stand-in got |
-|---|---|---|
-| GET `/teachers/`, `/parents/`, `/ideas/`, `/a/b/` | 308 to the same path without the slash | — |
-| GET `/privacy-policy/`, `/kids/` | 308 to `/privacy`, `/parents` (their own redirects) | — |
-| GET `/relay`, `/relay/` | 200, no redirect | GET `us.i.posthog.com/` |
-| POST `/relay/e/` | 200 | POST `us.i.posthog.com/e` |
-| POST `/relay/i/v0/e/` | 200 | POST `us.i.posthog.com/i/v0/e` |
-| POST `/relay/flags/?v=2` | 200 | POST `us.i.posthog.com/flags` |
-| GET `/relay/static/surveys.js` | 200, 148 270 bytes | GET `us-assets.i.posthog.com/static/surveys.js` |
-| GET `/relay/array/<token>/config.js` | 200 | GET `us-assets.i.posthog.com/array/<token>/config.js` |
-| GET `/relay/api/surveys/?token=…` | 200 | GET `us.i.posthog.com/api/surveys` |
+Every relay request below was sent **with** a Cookie header (`tg_consent`, `tg_audience`, `_ga`, `ph_phc_x_posthog`).
 
-`lib/relay.test.mts` (3 tests) checks the same rules against `next.config.mjs` with Next.js's own path matcher.
+| Request | Answer | What the stand-in got | Cookie header there |
+|---|---|---|---|
+| GET `/teachers/`, `/parents/`, `/a/b/` | 308 to the same path without the slash | — | — |
+| GET `/privacy-policy/`, `/kids/` | 308 to `/privacy`, `/parents` (their own redirects) | — | — |
+| GET `/` with `tg_audience=teachers`, `?gclid=x` | 307 to `/teachers?gclid=x` (the middleware's round 17/21 job, unchanged) | — | — |
+| GET `/relay`, `/relay/` | 200, no redirect | GET `us.i.posthog.com/` | none |
+| POST `/relay/e/` | 200 | POST `us.i.posthog.com/e/` | none |
+| POST `/relay/i/v0/e/` | 200 | POST `us.i.posthog.com/i/v0/e/` | none |
+| POST `/relay/flags/?v=2` | 200 | POST `us.i.posthog.com/flags/?v=2` | none |
+| GET `/relay/static/surveys.js` | 200, 148 270 bytes | GET `us-assets.i.posthog.com/static/surveys.js` | none |
+| GET `/relay/array/<token>/config.js` | 200 | GET `us-assets.i.posthog.com/array/<token>/config.js` | none |
+| GET `/relay/api/surveys/?token=…` | 200 | GET `us.i.posthog.com/api/surveys/?token=…` | none |
+
+The header names that arrived with each: `accept`, `connection`, `content-length` and `content-type` (on a POST), `host` (PostHog's), `user-agent`, `x-forwarded-for`, `x-forwarded-host`, `x-forwarded-port`, `x-forwarded-proto`. The path, its trailing slash and the query arrive as sent.
+
+`lib/relay.test.mts` (6 tests) checks:
+- where each path goes, and that the headers lose only Cookie and take PostHog's host;
+- the middleware matcher, as Next.js's own matcher compiler reads it;
+- that `next.config.mjs` has no rewrites left that could pass cookies around the middleware;
+- the trailing-slash redirect.
 
 **robots.txt** with `VERCEL_ENV=production` (the route run directly): `allow: /`, `disallow: /studio, /relay`, plus the sitemap. On previews and locally it still disallows everything (the build above serves `Disallow: /`).
 
@@ -267,11 +283,10 @@ The rules were downloaded on 2026-12-12 from the lists' own repositories.
 ## Found while checking, not changed
 
 - **Clicks made just before Decline are sent after it.** On a visitor who accepted, the `$autocapture` of "Cookie settings" and of "Decline" itself goes out in PostHog's next batch, about 3 seconds after Decline. The same request went from `main` straight to PostHog (`us.i.posthog.com/e/`, checked in the same way) and from this branch through `/relay/e/`. Nothing captured after Decline is sent.
-- **The relay passes on the site's cookies** (`tg_consent=accepted` above; Google's and Meta's too once they are set). That is the default in PostHog's guide. It happens only once tracking is allowed.
-- **Location.** The stand-in got no `x-forwarded-for` from `next start`. On Vercel the visitor's address is passed on by Vercel's edge, which can't be tested here: check after the deploy that new events in PostHog still have a country.
+- **Location.** Through the middleware, `next start` passes on `x-forwarded-for` (127.0.0.1 here). On Vercel the visitor's address is passed on by Vercel's edge, which can't be tested here: check after the deploy that new events in PostHog still have a country.
 
 ## Tests, type check, build
 
-- `npm test`: 184 tests, 184 pass.
+- `npm test`: 187 tests, 187 pass.
 - `npx tsc --noEmit`: clean.
 - `next build`: passes for M, P, B and O. Its "Linting and checking validity of types" step passed. The repo has no ESLint config and no `lint` script, so there was no separate lint run.

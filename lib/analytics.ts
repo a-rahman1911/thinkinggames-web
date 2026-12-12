@@ -16,6 +16,7 @@
 import type { AdIds } from './ad-ids.ts'
 import { adsPageShown, adsTrack, isAdStorageName, startAds, stopAds } from './ads.ts'
 import { AUDIENCE_COOKIE, type Audience } from './audience.ts'
+import { POSTHOG_RELAY } from './relay.ts'
 import { siteName } from './site.ts'
 
 // ---------------------------------------------------------------------------------------------------
@@ -266,14 +267,6 @@ export const superProps = (cookies: string | null | undefined): Sent => clean({ 
 /** The PostHog project's public key (it is in every page that runs PostHog). Also used by the banner tally (lib/banner-tally.ts). */
 export const POSTHOG_KEY = 'phc_LrAZrSULeHwpYvoRLOSNTDsiapKwT5yhy5dGZWVJb7E'
 
-/**
- * Round 22: PostHog is reached through the site's own address, so blockers that filter PostHog's hosts let it through.
- * `next.config.mjs` rewrites this path to PostHog's US cloud (`/relay/static/…` and `/relay/array/…` to
- * us-assets.i.posthog.com, the rest to us.i.posthog.com) and keeps its trailing-slash redirect off it; `app/robots.ts`
- * disallows it. The same text is written in `next.config.mjs` (it cannot import this file); a test checks they match.
- */
-export const POSTHOG_RELAY = '/relay'
-
 /** Where events go once tracking has started. Null = tracking is off, and `track()` does nothing. */
 type Sink = {
   /** Where `trackGameOpened` remembers the games: in the browser (PostHog), or for this page only (the review mode). */
@@ -438,7 +431,9 @@ function posthogSink(): Sink {
       if (sink !== self) return
       if (!posthog) {
         ph.init(POSTHOG_KEY, {
-          // Round 22: through the site's own address (POSTHOG_RELAY). Links to PostHog itself (the toolbar) still go to PostHog.
+          // Round 22: through the site's own address (POSTHOG_RELAY, lib/relay.ts), so blockers that filter PostHog's
+          // hosts let it through; middleware.ts passes it on without the site's cookies. Links to PostHog itself (the
+          // toolbar) still go to PostHog.
           api_host: POSTHOG_RELAY,
           ui_host: 'https://us.posthog.com',
           defaults: '2026-05-30',
