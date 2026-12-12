@@ -92,9 +92,15 @@ export type PrivacyPage = { _updatedAt?: string; title?: string; updated?: strin
 export type ShareTextsData = Record<'teachers' | 'parents' | 'site', { headline?: string; highlight?: string } | null>
 
 // ---- Tracking and cookie banner (round 14) ----
-/** The "Tracking and cookie banner" document: the one switch, the banner's texts and (round 21) the advertising tags' IDs. */
+/**
+ * The "Tracking and cookie banner" document: the switch, the banner's texts, (round 21) the advertising tags' IDs and
+ * (round 22) whether the banner asks first, its design and the tally.
+ */
 export type Tracking = {
   enabled?: boolean
+  askFirst?: boolean
+  bannerStyle?: string
+  countBanner?: boolean
   text?: string
   acceptLabel?: string
   declineLabel?: string

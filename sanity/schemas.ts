@@ -890,8 +890,12 @@ const adIdField = (name: AdIdField, title: string, description: string) =>
     validation: (r) => r.custom((v) => isAdIdValue(name, v) || AD_ID_HINTS[name]),
   })
 
-// Tracking and the cookie banner (round 14). The one switch. No document, or `enabled` not true, means off:
-// no banner, no "Cookie settings" link, no PostHog. The banner cannot be off while tracking is on: they are one switch.
+// Tracking and the cookie banner (round 14). No document, or `enabled` not true, means off: no banner, no
+// "Cookie settings" link, no PostHog, no Google tag, no Meta Pixel.
+// Round 22: a second switch, `askFirst`, says whether the banner asks before tracking starts. It ships on, and a
+// document with no value for it counts as on (lib/analytics.ts `bannerSetup`), so nothing changes at deploy. Off:
+// tracking starts for every visitor except one who sends Global Privacy Control or has declined, and the banner only
+// opens from "Cookie settings". Also the banner's design and the tally of how it is answered.
 const tracking = defineType({
   name: 'tracking',
   title: 'Tracking and cookie banner',
@@ -899,10 +903,38 @@ const tracking = defineType({
   fields: [
     defineField({
       name: 'enabled',
-      title: 'Turn on tracking and the cookie banner',
+      title: 'Turn on tracking',
       type: 'boolean',
       description:
-        'Off: no cookie banner, no "Cookie settings" link in the footer and no analytics. On: visitors are asked once, and analytics runs only for those who accept.',
+        'Off: no cookie banner, no "Cookie settings" link in the footer and no analytics. On: analytics and the advertising tags run, as the next switch says.',
+    }),
+    defineField({
+      name: 'askFirst',
+      title: 'Ask with a cookie banner first',
+      type: 'boolean',
+      initialValue: true,
+      description:
+        'On: nothing is tracked until the visitor accepts. Off: PostHog and the advertising tags start for every visitor without asking. Before turning this off, check that the Privacy page says so.',
+    }),
+    defineField({
+      name: 'bannerStyle',
+      title: 'Banner design',
+      type: 'string',
+      initialValue: 'card',
+      options: {
+        list: [
+          { value: 'card', title: 'Card in the corner, two outlined buttons (as now)' },
+          { value: 'bar', title: 'Bar across the bottom on computers and tablets, Accept filled in' },
+        ],
+        layout: 'radio',
+      },
+    }),
+    defineField({
+      name: 'countBanner',
+      title: 'Count how the cookie banner is answered',
+      type: 'boolean',
+      initialValue: false,
+      description: 'Counts how often the banner is shown and how it is answered. No cookie is set and nothing that identifies a visitor is kept.',
     }),
     defineField({
       name: 'text',
@@ -922,8 +954,9 @@ const tracking = defineType({
       description:
         'Shown in "Cookie settings" when the browser sends Global Privacy Control. Empty shows "Your browser asks websites not to track you (Global Privacy Control), so tracking is off."',
     }),
-    // Round 21: the Google tag and the Meta Pixel. They load only for a visitor who accepted cookies, on thinkinggames.com,
-    // while the switch above is on; they have no switch of their own. Empty means that tag or conversion is off.
+    // Round 21: the Google tag and the Meta Pixel. They load with PostHog and follow the same two switches above: while
+    // "Ask with a cookie banner first" is on, only for a visitor who accepted cookies, on thinkinggames.com. They have no
+    // switch of their own. Empty means that tag or conversion is off.
     adIdField('googleTagId', 'Google tag ID', 'From Google Ads (GTM-…, GT-…, AW-… or G-…). Empty: the Google tag is not loaded.'),
     adIdField(
       'googleParentConversion',

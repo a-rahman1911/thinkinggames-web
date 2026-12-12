@@ -1,8 +1,10 @@
 // Analytics (round 14): the consent rules, the one `track()` function, and what each event carries.
 //
-// Nothing here runs until the cookie banner (components/consent) has an "accepted" choice for a visitor on
-// the production domain. Until then `track()` does nothing, PostHog's code is not downloaded (it is a
-// separate file, fetched only by `startAnalytics`), and no request goes to a PostHog address.
+// Nothing here runs until the cookie banner (components/consent) allows it for a visitor on the production domain:
+// an "accepted" choice while "Ask with a cookie banner first" is on (as it ships), or (round 22) no "declined" choice
+// once that switch is off. Global Privacy Control always counts as declined. Until then `track()` does nothing,
+// PostHog's code is not downloaded (it is a separate file, fetched only by `startAnalytics`), and no request goes to
+// a PostHog address or to the site's relay path for it (`POSTHOG_RELAY`).
 // Components call `track()`. None of them imports PostHog; this file is the only one that does.
 //
 // The top half touches nothing in the browser, so it is unit-tested directly (lib/analytics.test.mts).
@@ -36,6 +38,23 @@ export const TRACKING_DEFAULTS = {
   gpcText: 'Your browser asks websites not to track you (Global Privacy Control), so tracking is off.',
 }
 export type TrackingTexts = typeof TRACKING_DEFAULTS
+
+/** Round 22: "Banner design" in Studio. `card` (empty, or anything else) is the card in the corner, as before. */
+export type BannerStyle = 'card' | 'bar'
+
+/**
+ * Round 22: the three settings of the banner itself, from the "Tracking and cookie banner" document.
+ * - `askFirst`: "Ask with a cookie banner first". **On unless it is set to off**: a document with no value for it
+ *   (every document before this round) asks first, exactly as before.
+ * - `style`: "Banner design". Only `bar` changes anything.
+ * - `count`: "Count how the cookie banner is answered". Off unless it is set to on.
+ */
+export type BannerSetup = { askFirst: boolean; style: BannerStyle; count: boolean }
+export const bannerSetup = (doc?: { askFirst?: boolean | null; bannerStyle?: string | null; countBanner?: boolean | null } | null): BannerSetup => ({
+  askFirst: doc?.askFirst !== false,
+  style: doc?.bannerStyle === 'bar' ? 'bar' : 'card',
+  count: doc?.countBanner === true,
+})
 
 /** The banner's texts, with the default wherever Studio has nothing (or only spaces). */
 export const trackingTexts = (doc?: Partial<Record<keyof TrackingTexts, string | null>> | null): TrackingTexts => ({
@@ -80,31 +99,51 @@ export type Mode = 'off' | 'live' | 'debug'
 
 export type Consent = {
   mode: Mode
+  /** "Ask with a cookie banner first" (round 22). On: tracking waits for Accept. Off: it runs unless the visitor declines. */
+  askFirst: boolean
   /** The browser sends Global Privacy Control: the visitor counts as having declined. */
   gpc: boolean
   /** What the `tg_consent` cookie holds. */
   choice: Choice | null
-  /** The banner shows by itself: no choice yet, and no Global Privacy Control. */
+  /** The banner shows by itself: the banner asks first, no choice yet, and no Global Privacy Control. */
   banner: boolean
-  /** Events may be captured: the visitor accepted, and the browser does not send Global Privacy Control. */
+  /**
+   * Events may be captured (and the advertising tags run). No Global Privacy Control, and: the visitor accepted, or
+   * (round 22) the banner does not ask first and the visitor has not declined.
+   */
   capture: boolean
 }
 
-export const NO_CONSENT: Consent = { mode: 'off', gpc: false, choice: null, banner: false, capture: false }
+export const NO_CONSENT: Consent = { mode: 'off', askFirst: true, gpc: false, choice: null, banner: false, capture: false }
 
 /**
- * Everything the banner and `track()` need to know, from four facts: the CMS switch, the host, the browser's
- * Global Privacy Control signal and the cookies. `debug` is the review switch; it is ignored on the production
- * domain, where tracking is real.
+ * Everything the banner and `track()` need to know, from five facts: the CMS switch, whether the banner asks first
+ * (round 22; true when left out, as before), the host, the browser's Global Privacy Control signal and the cookies.
+ * `debug` is the review switch; it is ignored on the production domain, where tracking is real.
  */
-export function consentState(input: { enabled: boolean; host: string; gpc?: unknown; cookies?: string | null; debug?: boolean }): Consent {
+export function consentState(input: {
+  enabled: boolean
+  askFirst?: boolean
+  host: string
+  gpc?: unknown
+  cookies?: string | null
+  debug?: boolean
+}): Consent {
   if (!input.enabled) return NO_CONSENT
   const mode: Mode = isProductionHost(input.host) ? 'live' : input.debug ? 'debug' : 'off'
   if (mode === 'off') return NO_CONSENT
+  const askFirst = input.askFirst !== false
   const gpc = input.gpc === true
   const stored = cookieValue(input.cookies, CONSENT_COOKIE)
   const choice = isChoice(stored) ? stored : null
-  return { mode, gpc, choice, banner: !gpc && choice === null, capture: !gpc && choice === 'accepted' }
+  return {
+    mode,
+    askFirst,
+    gpc,
+    choice,
+    banner: askFirst && !gpc && choice === null,
+    capture: !gpc && (choice === 'accepted' || (!askFirst && choice !== 'declined')),
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -224,7 +263,16 @@ export const superProps = (cookies: string | null | undefined): Sent => clean({ 
 // track(), and PostHog behind it. Browser only from here on.
 // ---------------------------------------------------------------------------------------------------
 
-const POSTHOG_KEY = 'phc_LrAZrSULeHwpYvoRLOSNTDsiapKwT5yhy5dGZWVJb7E'
+/** The PostHog project's public key (it is in every page that runs PostHog). Also used by the banner tally (lib/banner-tally.ts). */
+export const POSTHOG_KEY = 'phc_LrAZrSULeHwpYvoRLOSNTDsiapKwT5yhy5dGZWVJb7E'
+
+/**
+ * Round 22: PostHog is reached through the site's own address, so blockers that filter PostHog's hosts let it through.
+ * `next.config.mjs` rewrites this path to PostHog's US cloud (`/relay/static/…` and `/relay/array/…` to
+ * us-assets.i.posthog.com, the rest to us.i.posthog.com) and keeps its trailing-slash redirect off it; `app/robots.ts`
+ * disallows it. The same text is written in `next.config.mjs` (it cannot import this file); a test checks they match.
+ */
+export const POSTHOG_RELAY = '/relay'
 
 /** Where events go once tracking has started. Null = tracking is off, and `track()` does nothing. */
 type Sink = {
@@ -242,8 +290,9 @@ const onStart = new Set<() => void>()
 export const isTracking = () => sink !== null
 
 /**
- * Send an event. Does nothing unless the visitor has accepted cookies on the production domain
- * (or, in the review mode, writes to the console and sends nothing).
+ * Send an event. Does nothing until tracking has started on the production domain (`startAnalytics`: the visitor
+ * accepted, or the banner does not ask first and they have not declined), or in the review mode writes to the console
+ * and sends nothing.
  * Round 21: then the advertising tags get it too; they send only a game opened (`card_clicked`) on to Google and Meta.
  */
 export function track(name: string, props: Props = {}): void {
@@ -389,7 +438,9 @@ function posthogSink(): Sink {
       if (sink !== self) return
       if (!posthog) {
         ph.init(POSTHOG_KEY, {
-          api_host: 'https://us.i.posthog.com',
+          // Round 22: through the site's own address (POSTHOG_RELAY). Links to PostHog itself (the toolbar) still go to PostHog.
+          api_host: POSTHOG_RELAY,
+          ui_host: 'https://us.posthog.com',
           defaults: '2026-05-30',
           person_profiles: 'identified_only',
           disable_session_recording: true,
@@ -442,7 +493,8 @@ function consoleSink(): Sink {
 }
 
 /**
- * The visitor accepted. PostHog is downloaded and started (or, in the review mode, the console takes its place).
+ * Tracking is allowed (`Consent.capture`): the visitor accepted, or (round 22) the banner does not ask first. PostHog is
+ * downloaded and started (or, in the review mode, the console takes its place).
  * Round 21: and the Google tag and the Meta Pixel whose IDs are set in Studio (in the review mode: logged, not loaded).
  */
 export function startAnalytics(mode: Exclude<Mode, 'off'>, ads: AdIds = {}): void {

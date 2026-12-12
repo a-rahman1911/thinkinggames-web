@@ -7,6 +7,7 @@ import {
   OUTBOUND_EVENTS,
   SECOND_GAME_EVENT,
   TRACKING_DEFAULTS,
+  bannerSetup,
   cardClicked,
   clean,
   consentCookie,
@@ -60,12 +61,13 @@ test('consentState: switch off means off, whatever else is true', () => {
 
 test('consentState: on the production domain, no choice yet shows the banner and captures nothing', () => {
   for (const host of [PROD, 'www.thinkinggames.com', 'WWW.ThinkingGames.com'])
-    assert.deepEqual(consentState({ enabled: true, host, cookies: '' }), { mode: 'live', gpc: false, choice: null, banner: true, capture: false })
+    assert.deepEqual(consentState({ enabled: true, host, cookies: '' }), { mode: 'live', askFirst: true, gpc: false, choice: null, banner: true, capture: false })
 })
 
 test('consentState: accepted captures, declined does not, and neither shows the banner', () => {
   assert.deepEqual(consentState({ enabled: true, host: PROD, cookies: 'tg_audience=teachers; tg_consent=accepted' }), {
     mode: 'live',
+    askFirst: true,
     gpc: false,
     choice: 'accepted',
     banner: false,
@@ -73,6 +75,7 @@ test('consentState: accepted captures, declined does not, and neither shows the 
   })
   assert.deepEqual(consentState({ enabled: true, host: PROD, cookies: 'tg_consent=declined' }), {
     mode: 'live',
+    askFirst: true,
     gpc: false,
     choice: 'declined',
     banner: false,
@@ -105,6 +108,7 @@ test('consentState: off on every host but the production domain', () => {
 test('consentState: the review switch works off production, and is ignored on production', () => {
   assert.deepEqual(consentState({ enabled: true, host: 'thinkinggames-web.vercel.app', cookies: '', debug: true }), {
     mode: 'debug',
+    askFirst: true,
     gpc: false,
     choice: null,
     banner: true,
@@ -112,6 +116,62 @@ test('consentState: the review switch works off production, and is ignored on pr
   })
   assert.equal(consentState({ enabled: true, host: 'localhost', cookies: 'tg_consent=accepted', debug: true }).capture, true)
   assert.equal(consentState({ enabled: true, host: PROD, cookies: '', debug: true }).mode, 'live')
+})
+
+// ---- Round 22: "Ask with a cookie banner first" ----
+
+// The four states a visitor can be in, as the browser shows them.
+const STATES = {
+  'no choice': { cookies: 'tg_audience=parents', gpc: false },
+  accepted: { cookies: 'tg_consent=accepted', gpc: false },
+  declined: { cookies: 'tg_consent=declined', gpc: false },
+  'Global Privacy Control': { cookies: 'tg_consent=accepted', gpc: true },
+} as const
+
+test('consentState: all eight combinations of "Ask with a cookie banner first" and the visitor\'s state', () => {
+  // [askFirst, state] → what the banner and tracking do
+  const expected: [boolean, keyof typeof STATES, { choice: 'accepted' | 'declined' | null; banner: boolean; capture: boolean }][] = [
+    // Asking on: exactly as before round 22.
+    [true, 'no choice', { choice: null, banner: true, capture: false }],
+    [true, 'accepted', { choice: 'accepted', banner: false, capture: true }],
+    [true, 'declined', { choice: 'declined', banner: false, capture: false }],
+    [true, 'Global Privacy Control', { choice: 'accepted', banner: false, capture: false }],
+    // Asking off: tracking without the banner, unless declined or Global Privacy Control.
+    [false, 'no choice', { choice: null, banner: false, capture: true }],
+    [false, 'accepted', { choice: 'accepted', banner: false, capture: true }],
+    [false, 'declined', { choice: 'declined', banner: false, capture: false }],
+    [false, 'Global Privacy Control', { choice: 'accepted', banner: false, capture: false }],
+  ]
+  for (const [askFirst, state, want] of expected) {
+    const { cookies, gpc } = STATES[state]
+    for (const [host, debug, mode] of [
+      [PROD, false, 'live'],
+      ['thinkinggames-web.vercel.app', true, 'debug'],
+    ] as const) {
+      const c = consentState({ enabled: true, askFirst, host, gpc, cookies, debug })
+      assert.deepEqual(c, { mode, askFirst, gpc, ...want }, `askFirst ${askFirst}, ${state}, ${mode}`)
+    }
+  }
+})
+
+test('consentState: "Ask with a cookie banner first" left out counts as on (every document before round 22)', () => {
+  for (const { cookies, gpc } of Object.values(STATES))
+    assert.deepEqual(consentState({ enabled: true, host: PROD, gpc, cookies }), consentState({ enabled: true, askFirst: true, host: PROD, gpc, cookies }))
+})
+
+test('consentState: with asking off, tracking stays off where the switch or the host says so', () => {
+  assert.deepEqual(consentState({ enabled: false, askFirst: false, host: PROD, cookies: '' }), NO_CONSENT)
+  assert.deepEqual(consentState({ enabled: true, askFirst: false, host: 'thinkinggames-web.vercel.app', cookies: '' }), NO_CONSENT)
+  assert.deepEqual(consentState({ enabled: true, askFirst: false, host: 'localhost', cookies: '' }), NO_CONSENT)
+})
+
+test('bannerSetup: empty means asking first, the card, and no tally', () => {
+  const shipped = { askFirst: true, style: 'card', count: false }
+  for (const doc of [null, undefined, {}, { askFirst: null, bannerStyle: null, countBanner: null }]) assert.deepEqual(bannerSetup(doc), shipped)
+  assert.deepEqual(bannerSetup({ askFirst: false, bannerStyle: 'bar', countBanner: true }), { askFirst: false, style: 'bar', count: true })
+  assert.deepEqual(bannerSetup({ askFirst: true, bannerStyle: 'card', countBanner: false }), shipped)
+  // Anything but the exact values is the shipped behaviour.
+  for (const bannerStyle of ['Bar', 'banner', ' bar', ''] as const) assert.equal(bannerSetup({ bannerStyle }).style, 'card', bannerStyle)
 })
 
 test('isProductionHost', () => {
