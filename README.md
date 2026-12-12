@@ -62,7 +62,7 @@ Games carry **facts only**. Everything shown is derived from them in `lib/derive
 
 ## Analytics events
 
-PostHog, behind the cookie banner (round 14): nothing is captured until the visitor accepts, only on `thinkinggames.com`, and only while "Tracking and cookie banner" is switched on in Studio. Every event goes through `track()` in `lib/analytics.ts`; no component imports PostHog. Every event also carries `site_version` (`next`) and, once the visitor has chosen, `persona`. A property with no value is left out. `?analytics=debug` on any other host (a Vercel preview, localhost) writes the events to the browser console instead of sending them.
+PostHog, behind the cookie banner (round 14): nothing is captured until the visitor accepts, only on `thinkinggames.com`, and only while "Turn on tracking" is switched on in Studio (Tracking and cookie banner). With "Ask with a cookie banner first" switched off (round 22, below), it starts for every visitor who has not declined instead. Since round 22 the browser sends PostHog's requests to the site's own `/relay`, which passes them on to PostHog. Every event goes through `track()` in `lib/analytics.ts`; no component imports PostHog. Every event also carries `site_version` (`next`) and, once the visitor has chosen, `persona`. A property with no value is left out. `?analytics=debug` on any other host (a Vercel preview, localhost) writes the events to the browser console instead of sending them.
 
 | Event | When | Properties |
 |---|---|---|
@@ -88,7 +88,7 @@ PostHog, behind the cookie banner (round 14): nothing is captured until the visi
 
 ## Advertising tags: Google tag and Meta Pixel (round 21)
 
-They are loaded only for a visitor who accepted cookies, only on `thinkinggames.com`, and only while "Tracking and cookie banner" is switched on: the same gate as PostHog, with no switch of their own. Before a choice, after Decline, with Global Privacy Control, on Vercel previews and on localhost there is no Google or Meta script, request, cookie or stored value. The code that knows about them is `lib/ads.ts`, which only `lib/analytics.ts` imports; components keep calling `track()`. Details and checks: `docs/STATUS.md`, round 21.
+They are loaded only for a visitor who accepted cookies, only on `thinkinggames.com`, and only while "Turn on tracking" is switched on: the same gate as PostHog, with no switch of their own. (With "Ask with a cookie banner first" switched off, round 22, that gate opens for every visitor who has not declined.) Before a choice, after Decline, with Global Privacy Control, on Vercel previews and on localhost there is no Google or Meta script, request, cookie or stored value. The code that knows about them is `lib/ads.ts`, which only `lib/analytics.ts` imports; components keep calling `track()`. Details and checks: `docs/STATUS.md`, round 21.
 
 **The four fields.** Studio → Tracking and cookie banner → **Advertising tags**. A value of the wrong shape is refused there. An empty field means that tag or conversion is off.
 
@@ -139,6 +139,36 @@ The write sets `googleTagId` and `metaPixelId` only. After that the IDs are edit
 - Meta's "automatic setup" is switched off (`autoConfig`), and the Pixel's own history page views are off.
 - Decline also removes Meta's `_fbleid` cookie and both tags' localStorage values.
 - No transport setting was added: both libraries already send with `sendBeacon` or a keep-alive `fetch` where they can, and a game opens in a new tab, so the page sending stays open.
+
+## Cookie banner: design, tally, the two switches and the relay (round 22)
+
+Studio → **Tracking and cookie banner**. Every field below is read with the banner's texts, so a publish goes live without a deploy. Details and checks: `docs/STATUS.md`, round 22, and `docs/screenshots/round22/evidence.md`.
+
+| Field | Default (also when never set) | What it does |
+|---|---|---|
+| Turn on tracking (`enabled`) | off | Off: no banner, no "Cookie settings" link, no analytics, no advertising tags. Renamed from "Tracking and cookie banner" |
+| Ask with a cookie banner first (`askFirst`) | on | On: nothing is tracked until the visitor accepts. Off: PostHog and the advertising tags start for every visitor who has not declined; the banner never shows by itself |
+| Banner design (`bannerStyle`) | card | `card`: the corner card. `bar`: a bar across the bottom from 641px up, Accept filled; up to 640px the card |
+| Count how the cookie banner is answered (`countBanner`) | off | Sends the anonymous tally below |
+
+**The rules that do not change with any setting.** Production hosts only (`thinkinggames.com`, `www.thinkinggames.com`). Global Privacy Control counts as declined. A stored "declined" is always respected. The banner is not a dialog. The review mode (`?analytics=debug`, `debug-gpc`, `off`) sends nothing. Who is tracked is `consentState()` in `lib/analytics.ts`, with tests for every combination.
+
+**With asking off.** Decline (from "Cookie settings") stops PostHog, Google and Meta at once, clears their cookies and stored values, and stores `tg_consent=declined` for 12 months. "Cookie settings" for a visitor who has not chosen says "Tracking is on unless you decline." with Accept marked as the current choice. **Check the Privacy page before switching it off.**
+
+**The tally (`consent_banner` in PostHog).** With "Count…" on, the browser posts one small anonymous record to `/api/banner` (no cookie, `credentials: 'omit'`) when the banner shows by itself (once per page load), when that banner is answered, and when a browser sends GPC (once per page load). Nothing is sent from "Cookie settings" or for a visitor who has already chosen. The server (`app/api/banner/route.ts`, logic in `lib/banner-tally.ts`) keeps only four fields from fixed lists and sends them to PostHog with a fixed `distinct_id` (`banner-tally`), no person profile and no location:
+
+| Property | Values |
+|---|---|
+| `answer` | `shown`, `accepted`, `declined`, `gpc` |
+| `device` | `phone` (up to 640px wide), `tablet` (641–1024), `computer` |
+| `page` | `/`, `/parents`, `/teachers`, `other` |
+| `from_ad` | `true` when the address has `gclid`, `gbraid`, `wbraid`, `fbclid` or `utm_source` |
+
+Anything else, a body over 200 bytes, or a host other than production is dropped; the answer is always an empty 204. In review mode the browser writes `[tally] shown computer /parents from_ad` to the console instead.
+
+**Reading it.** PostHog → Product analytics → new Trends insight → event `consent_banner`, total count, broken down by `answer` (add `device`, `page` or `from_ad` as a second breakdown or a filter). Answer rate = (`accepted` + `declined`) ÷ `shown`; acceptance = `accepted` ÷ `shown`. `gpc` is counted on its own (those visitors never see the banner by itself). Visitors whose blocker stops `/api/banner` or the banner are not counted.
+
+**The relay.** `middleware.ts` passes `/relay/static/…` and `/relay/array/…` on to `us-assets.i.posthog.com` and the rest of `/relay/…` to `us.i.posthog.com` (PostHog's guide "Next.js proxy file reverse proxy"; the logic is `lib/relay.ts`, with tests). It forwards the browser's headers **minus its cookies**: PostHog needs none of them, because posthog-js sends the visitor's IDs in each request. Don't move it back to `next.config.mjs` rewrites: those can't drop headers. PostHog starts with `api_host: '/relay'` and `ui_host: 'https://us.posthog.com'`. The trailing-slash redirect leaves `/relay/…` alone, and robots.txt disallows it. Nothing is requested from it before tracking is allowed. Google and Meta still load from their own hosts.
 
 ## Importing games from the spreadsheet
 
@@ -223,6 +253,7 @@ node --env-file-if-exists=.env.local scripts/migrate-audience.mts
 - `lib/share-picture.tsx` and `app/og/[name]/route.tsx`: the three share pictures, `/og/teachers.png`, `/og/parents.png`, `/og/site.png`, drawn with `next/og` from the Inter files in `assets/fonts/` and the SVGs in `public/brand/`
 - `lib/analytics.ts`: consent, `track()`, what each event carries, and the `second_game_opened` rule (unit tests); `components/consent/`: the cookie banner and "Cookie settings"; `components/GameLink.tsx`: the game button that sends `card_clicked` and `second_game_opened`
 - `lib/ads.ts`: the Google tag and the Meta Pixel (loading, consent, pages, what a game opened sends; unit tests and a stand-in browser test); `lib/ad-ids.ts`: the four Studio fields and their shapes; `scripts/ads/write.mts`: the one-time write of the two IDs (dry run by default)
+- `lib/banner-tally.ts` and `app/api/banner/route.ts`: the cookie banner's anonymous tally (round 22; unit tests); `lib/relay.ts` and `middleware.ts`: the PostHog relay at `/relay`, which passes on no cookies (unit tests)
 - `lib/structured-data.ts` and `components/seo/JsonLd.tsx`: the JSON-LD (WebSite and Organization on every page, the games as an ItemList on Teachers and Parents; unit tests)
 
 ## Not yet done (Phase 6)

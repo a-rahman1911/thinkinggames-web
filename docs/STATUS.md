@@ -16,13 +16,104 @@ Running record of what is done, what is open, and decisions made. Updated in eac
 2. Walk through opening /studio locally (sign-in, localhost:3000 CORS origin).
 3. Vercel import with env vars set before the first deploy: done, see below.
 4. Sanity webhook to /api/revalidate plus CORS for the Vercel URL: done, see below.
-5. Port analytics: PostHog, Meta Pixel, Google tag AW-18247964071, gated on CookieYes consent, suppressed on Kids URLs, no identify, no session recording. **PostHog and the consent part: done in round 14, behind our own banner (not CookieYes). Meta Pixel and Google tag: done in round 21, behind the same banner, with their IDs in Studio (the Google tag is now Google Ads' container GTM-M3DNQW3T, which sends to AW-18368889206, not AW-18247964071); see below. Left for the owner after the merge: the part 7 write, and the two Google Ads conversion actions.**
+5. Port analytics: PostHog, Meta Pixel, Google tag AW-18247964071, gated on CookieYes consent, suppressed on Kids URLs, no identify, no session recording. **PostHog and the consent part: done in round 14, behind our own banner (not CookieYes). Meta Pixel and Google tag: done in round 21, behind the same banner, with their IDs in Studio (the Google tag is now Google Ads' container GTM-M3DNQW3T, which sends to AW-18368889206, not AW-18247964071); see below. Left for the owner after the merge: the part 7 write, and the two Google Ads conversion actions.** Round 22: the live document has both IDs (read 2026-12-12). PostHog now goes through the site's `/relay`, and the banner has an optional bar design, an optional anonymous tally and an "Ask with a cookie banner first" switch; see below.
 6. Stop before staging domain, content migration and DNS cutover.
 
 - Design drift fixes (step 1) and the favicon (app/icon.svg from the TGI mascot). See the list below for what changed.
 - Task B, games backend: games now carry facts (age range, minutes, players, cost, offline, no reading, platforms, skills, feels like, when, moments, show on) and lib/derive.ts turns them into filters, badges, the "Builds" line (now the skills line, round 12) and sort order. filterOption documents and sanity/groups.ts are gone. New skill and whenOption documents. Spreadsheet import at scripts/import-games.mts. Seed rewritten to the new model. Studio lists Games, Teacher moments, Skills, When options.
 
 - 2026-10-19: Vercel is connected and live. Production domain: https://thinkinggames-web.vercel.app/. Main deploys on every merge. The Sanity webhook points to /api/revalidate on that domain, so a publish in Studio goes live in seconds without a redeploy. **To check a deploy, fetch the production domain and look at what it serves; do not rely on GitHub commit statuses or check runs** (Vercel posts none on this repository).
+- 2026-12-12, round 22, **cookie banner: a bar design, an anonymous tally, two switches, and PostHog through a relay.** From brief R22. Design: "Cookie Banner Options.dc.html", option A; that file is not in the repo, so the bar was built from the values in the brief. **Nothing changes for visitors until the owner sets the new fields:** the banner stays the card, asking stays on and nothing is counted. Today's live document has none of the three new fields (read 2026-12-12), and an unset field means the default. One change does apply on deploy: the browser sends PostHog's requests to the site's own `/relay`, not to `us.i.posthog.com`. **Nothing was written to the production dataset**: the builds and checks only read it, and the new values were overlaid in memory (`scripts/ideas-fixtures/mock.cjs`). Evidence: `docs/screenshots/round22/evidence.md`.
+  - **Files.**
+    - New:
+      - `lib/banner-tally.ts`: the tally's fixed lists, the browser's sender and the server's checks.
+      - `app/api/banner/route.ts`: the endpoint. It only calls `answerTally()`.
+      - `lib/relay.ts`: where each relay path goes, and the headers passed on (the browser's, minus its cookies).
+      - Tests: `lib/banner-tally.test.mts` and `lib/relay.test.mts`.
+      - `docs/screenshots/round22/`.
+    - Changed:
+      - `lib/analytics.ts`: `consentState()` takes `askFirst`; `bannerSetup()` reads the three new fields; PostHog starts with `api_host: '/relay'`.
+      - The consent files: `components/consent/load.ts`, `store.ts` and `ConsentBanner.tsx`.
+      - `app/(site)/layout.tsx`, `app/not-found.tsx` and `app/globals.css` (the bar, and room for it).
+      - `middleware.ts` (it now also runs the relay), `next.config.mjs` (the trailing-slash redirect kept off `/relay`) and `app/robots.ts`.
+      - Sanity: `sanity/schemas.ts`, `sanity/queries.ts` and `sanity/types.ts`.
+      - `lib/analytics.test.mts` and `README.md`.
+  - **Studio: Tracking and cookie banner.** The document keeps its title. Every field is read with the banner's texts, so a publish goes live without a deploy.
+
+    | Field | Unset means | Description in Studio |
+    |---|---|---|
+    | **Turn on tracking** (`enabled`, renamed) | off | Off: no cookie banner, no "Cookie settings" link in the footer and no analytics. On: analytics and the advertising tags run, as the next switch says. |
+    | **Ask with a cookie banner first** (`askFirst`, new) | on | On: nothing is tracked until the visitor accepts. Off: PostHog and the advertising tags start for every visitor without asking. Before turning this off, check that the Privacy page says so. |
+    | **Banner design** (`bannerStyle`, new) | card | Card in the corner, two outlined buttons (as now) · Bar across the bottom on computers and tablets, Accept filled in |
+    | **Count how the cookie banner is answered** (`countBanner`, new) | off | Counts how often the banner is shown and how it is answered. No cookie is set and nothing that identifies a visitor is kept. |
+
+    A new document gets these defaults. The existing document shows the three new fields as not set until someone touches them, and not set means the same as the default.
+  - **The bar** (`bannerStyle: bar`).
+    - **From 641px:** a full-width bar fixed to the bottom of the screen, with a 2px ink line on top and a soft shadow. The text (16px, at most 820px) takes the free space, and the two 180px buttons sit at the right. From about 900px it is one row (84px high at 1024 and 1440). Below that the buttons wrap to a second line, right-aligned (140px high at 768).
+    - **Up to 640px:** the card, as now.
+    - **While it shows by itself, Accept is filled** (ink, white text) at every width, and Decline stays outlined. From "Cookie settings" the buttons are as now: the current choice is filled and ticked.
+    - **Room for it.** The page gets a bottom padding as tall as the bar (measured, so the footer's last line can always be reached). The welcome pop-up keeps clear of it (the bar's height instead of the card's 200px). The saved-list bar is hidden while the banner shows, as before, and back-to-top is hidden too, at every width. All of this goes as soon as the visitor answers. Tab order, Esc and where focus goes afterwards are as on `main` (checked step by step).
+    - **The CSS class is `consent-wide`, not `consent-bar`.** The EasyList Cookie list, which blockers' cookie-notice filters use, hides `.consent-bar` on every site. That would have left those visitors a blank strip with no banner and no "Cookie settings". With the new name, no generic hiding rule in EasyList, EasyList Cookie or AdGuard Cookie Notices matches the banner, card or bar (every rule tried on the real page). EasyList and EasyPrivacy have no rule for `/api/banner` or `/relay`.
+    - **The card is unchanged:** pixel-identical to `main` at 1440, 1024, 768 and 390, by itself and from "Cookie settings".
+  - **The tally** (`countBanner: true`).
+    - **What the browser sends.** One `POST /api/banner` (`credentials: 'omit'`, `keepalive`), only on the production hosts:
+      - `shown`: the banner shows by itself (once per page load);
+      - `accepted` or `declined`: that banner is answered;
+      - `gpc`: a browser with Global Privacy Control loads a page (once per page load).
+
+      Nothing is sent from "Cookie settings" or for a visitor who has already chosen. "Once per page load" is kept in memory, never stored. If a visitor opens "Cookie settings" while the banner is still showing by itself and answers there, that answer counts: it is the same first answer. In review mode the browser writes `[tally] shown computer /parents from_ad` to the console and sends nothing.
+    - **The four fields:** `answer`, then `device` (`phone` up to 640px, `tablet` 641–1024, `computer`), `page` (`/`, `/parents`, `/teachers`, `other`) and `from_ad` (`gclid`, `gbraid`, `wbraid`, `fbclid` or `utm_source` in the address).
+    - **The server** keeps exactly those four keys, each from its fixed list. Anything else, a body over 200 bytes or a host other than production is dropped. It always answers an empty 204 with no cookie. It sends PostHog's capture API (`us.i.posthog.com/i/v0/e/`) the event `consent_banner` with the four properties, plus `$process_person_profile: false` and `$geoip_disable: true`, and `distinct_id: "banner-tally"`. No address, user agent or cookie is passed on, and if PostHog can't be reached the record is dropped silently (3-second limit).
+    - **With asking off,** only `gpc` is ever sent: the banner never shows by itself.
+    - **How to read it.** PostHog → Product analytics → New insight → Trends. Event `consent_banner`, **total count** (not unique users: every record has the same `distinct_id`), broken down by `answer`; add `device`, `page` or `from_ad` as a second breakdown or a filter.
+      - Answer rate = (`accepted` + `declined`) ÷ `shown`.
+      - Acceptance = `accepted` ÷ `shown`.
+      - `gpc` is its own count: those visitors never see the banner by itself.
+      - Not counted: visitors whose blocker stops `/api/banner` or hides the banner, and visitors who close the tab without answering (they count as `shown` only).
+  - **The two switches.** Who is tracked is `consentState()` in `lib/analytics.ts`:
+    - `capture` = no GPC, and (accepted, or asking off and not declined);
+    - `banner` (shows by itself) = asking on, no GPC and no choice yet.
+
+    Unit tests cover all eight combinations of asking on/off × no choice, accepted, declined and GPC.
+    - **Asking on (how it ships)** is exactly as before: the four states match `main` in the review mode, and live nothing loads before Accept.
+    - **Asking off.** On the production hosts, PostHog, the Google tag and the Meta Pixel start on load for every visitor except those with GPC or `tg_consent=declined`. For those, nothing loads and the tracking storage is cleared. The banner never shows by itself. "Cookie settings" opens it, and for a visitor who has not chosen it says "Tracking is on unless you decline." in place of "Your choice now: …", with Accept marked as the current choice. Decline stops all three at once (Google consent denied, Meta revoke), clears their cookies and stored values, and stores `tg_consent=declined` for 12 months. Accept stores `accepted`. The review mode follows the same rules.
+  - **The relay.**
+    - **In `middleware.ts`, as in PostHog's guide "Next.js proxy file reverse proxy" (US),** with the logic in `lib/relay.ts`. `/relay/static/…` and `/relay/array/…` go to `us-assets.i.posthog.com`, and the rest of `/relay/…` goes to `us.i.posthog.com`. The path (trailing slash included) and the query go on as sent.
+    - **No cookies go to PostHog.** The browser's request goes on with its headers minus Cookie, and with PostHog's host name.
+      - PostHog needs none of the site's cookies: posthog-js sends the visitor's IDs in each request's body or query and reads its own `ph_…` cookie in the browser. PostHog's own proxy guides drop every cookie too.
+      - Checked: the browser sent `tg_consent`, `tg_audience`, `_ga`, `_fbp` and PostHog's own cookie with all 14 relay requests of a visit, and none of the 14 that reached PostHog's hosts had a Cookie header. `distinct_id`, `$device_id` and `$session_id` stayed the same across a reload.
+      - The guide also drops an `Authorization` header unless it holds a PostHog key. Browsers send none to this site (it has no login), so the relay leaves that header alone.
+    - **Why the middleware, not the rewrites of the first version:** rewrites in `next.config.mjs` cannot change the headers they pass on. They are gone, so nothing can reach PostHog around the middleware.
+    - **PostHog starts with** `api_host: '/relay'` and `ui_host: 'https://us.posthog.com'`.
+    - **The redirect.** The site's own trailing-slash redirect (`/:path+/` → `/:path`) now leaves `/relay/…` alone: `/teachers/` still gets a 308 and `/relay/e/` does not (checked with requests, and in `lib/relay.test.mts`).
+    - **robots.txt** on production disallows `/studio` and `/relay`.
+    - **Nothing is requested from `/relay` before tracking is allowed.**
+    - **Checked live** (the production host name pointed at a local build, PostHog's two hosts at a local stand-in with its own certificate):
+      - After Accept, the browser asked only `/relay`, never a `posthog.com` address.
+      - `$pageview`, `card_clicked`, `second_game_opened` and `survey shown` arrived, with no Cookie header, and the stand-in's NPS survey showed after the second game.
+      - Google and Meta still load from their own hosts.
+    - **Cost.** On Vercel each relay request is a middleware run (an edge request), and its traffic counts toward data transfer. Session recording is off on this site, so it is only events, config and survey files.
+  - **Checks.**
+    - `npm test`: 187 pass.
+    - `npx tsc --noEmit`: clean.
+    - `next build` passes on `main` and on this branch with three content variants. Its "Linting and checking validity of types" step passed. The repo has no ESLint config and no lint script, so there is no separate lint run.
+  - **Differs from the brief, or was decided here.**
+    - **The bar's class name** is `consent-wide` (see above).
+    - **The relay is in `middleware.ts`, not in `next.config.mjs` rewrites** as the brief says, so that it passes on no cookies (asked for after the first version of this PR). It sends `/relay/array/…` to the asset host, as PostHog's guides do: that is PostHog's remote config.
+    - **An answer from "Cookie settings" counts** if it was given while the banner was still showing by itself (see the tally).
+    - **The fixed `distinct_id`.** PostHog's docs suggest a random ID per visit for anonymous events. The brief's fixed `banner-tally` is kept: with `$process_person_profile: false` no person is made, so read the tally as total counts.
+  - **Found while checking, not changed.**
+    - **Visitor location.** Events now reach PostHog from Vercel's servers, and PostHog takes the country from the address Vercel passes on. That can't be tested here. **After the deploy, check that new events in PostHog still have a country.** If they all show the same place, say so.
+    - **Clicks just before Decline are still sent.** When a visitor who accepted opens "Cookie settings" and declines, PostHog's next batch (about 3 seconds later) still carries the `$autocapture` of those two clicks. `main` does exactly the same, straight to PostHog (checked). Stopping it means emptying PostHog's queue on Decline: a separate change.
+  - **After the merge (the owner, in Studio; no script).**
+    1. **Banner design → Bar across the bottom…**, and publish.
+    2. **Count how the cookie banner is answered → on**, and publish.
+    3. Optional, shorter wording:
+       - Banner text: `Cookies show us which games get opened, so we can pick better ones, and whether our ads work. OK to use them? You can change this at any time.`
+       - Accept: `Yes, that's fine`
+       - Decline: `No thanks`
+    4. On the Privacy page, add: `We count how often the cookie banner is shown and how it is answered. This count sets no cookie and keeps nothing that identifies you.`
+    5. **Keep "Ask with a cookie banner first" on** unless a privacy adviser has checked turning it off. If it is turned off, the Privacy page should say so first, for example: `We use cookies to see how the site is used and to measure our advertising. You can turn this off at any time under "Cookie settings" at the bottom of every page. If your browser sends Global Privacy Control, tracking stays off.`
 - 2026-12-07, round 21, **the Google tag and the Meta Pixel, behind the cookie banner.** From brief R21. Nothing a visitor sees changes. Both load only for a visitor who pressed Accept, on `thinkinggames.com` or `www.thinkinggames.com`, with no Global Privacy Control, while "Tracking and cookie banner" is switched on: the same gate as PostHog, with no switch of their own. Each has its ID in Studio and is not loaded while its ID is empty, so until the part 7 write the site is as on `main` (checked). **Nothing was written to the production dataset**: the build and the checks only read it, and the part 7 script ran as a dry run. Evidence: `docs/screenshots/round21/evidence.md`.
   - **Files.**
     - New:

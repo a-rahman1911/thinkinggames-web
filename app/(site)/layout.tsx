@@ -18,7 +18,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <>
       {/* The footer logo's target (round 16): first in the page, so the next Tab after it starts from the top. */}
       <div id="top" tabIndex={-1} />
-      {tracking && <ConsentBanner texts={tracking.texts} ads={tracking.ads} />}
+      {tracking && <ConsentBanner texts={tracking.texts} ads={tracking.ads} setup={tracking.setup} />}
       {preview && <PreviewBar />}
       <div className="page">{children}</div>
       <Footer settings={settings} cookieSettings={!!tracking} />
