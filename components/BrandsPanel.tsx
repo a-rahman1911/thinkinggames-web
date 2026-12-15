@@ -49,7 +49,7 @@ const logoUrl = (logo: NonNullable<Brand['logo']>) =>
 
 /**
  * "Brands we support": every brand's logo at once, in a quiet strip on the page's own background. Nothing scrolls
- * sideways and nothing is hidden: five to a row from 761px, and below that as many as fit per row. A brand without
+ * sideways and nothing is hidden: five to a row from 761px, and two to a row below that. A brand without
  * a logo shows its name as text. Hidden when the page has no brands.
  */
 export function BrandsPanel({ brands, page }: { brands?: Brand[] | null; page: Audience }) {

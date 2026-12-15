@@ -48,7 +48,7 @@ h1,h2,h3,p{margin:0}
 
 /* Brands we support, under the headline (16px under the Challenge banner in the classic layout): every logo at
    once on the page's own background, no boxes and nothing that scrolls sideways. From 761px five to a row, each
-   centred in its fifth; below that as many as fit per row, from the left. Each logo's size comes from
+   centred in its fifth; below that two to a row, each from the left of its half. Each logo's size comes from
    components/BrandsPanel.tsx (--w, about the same area for every logo); phones draw them at --brand-scale. */
 .challenge-stack{display:flex;flex-direction:column;gap:16px}
 .brands{display:flex;flex-direction:column;gap:6px;min-width:0;--brand-scale:1}
@@ -61,8 +61,8 @@ h1,h2,h3,p{margin:0}
 .brand-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .brand img{display:block;width:calc(var(--w,160) * var(--brand-scale) * 1px);height:auto;max-width:100%;max-height:40px;object-fit:contain;mix-blend-mode:multiply}
 @media (max-width:760px){
-  .brands{--brand-scale:.85}
-  .brands-list{display:flex;flex-wrap:wrap;gap:0 14px;justify-items:start}
+  .brands{--brand-scale:.9}
+  .brands-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;justify-items:start}
   .brand{min-height:44px;padding:4px 0}
 }
 
