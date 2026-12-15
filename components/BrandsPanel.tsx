@@ -1,6 +1,6 @@
 'use client'
 
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { track } from '@/lib/analytics'
 import type { Audience } from '@/lib/audience'
 import { urlFor } from '@/sanity/client'
@@ -48,19 +48,66 @@ const logoUrl = (logo: NonNullable<Brand['logo']>) =>
     .url()
 
 /**
- * "Brands we support": every brand's logo at once, in a quiet strip on the page's own background. Nothing scrolls
- * sideways and nothing is hidden: five to a row from 761px, and two to a row below that. A brand without
- * a logo shows its name as text. Hidden when the page has no brands.
+ * "Brands we support": the brands' logos in a quiet strip on the page's own background. A brand without a logo
+ * shows its name as text. Hidden when the page has no brands.
+ *
+ * From 761px every logo shows at once, five to a row, and nothing scrolls. Up to 760px it is one row that moves
+ * sideways: by a swipe, by tabbing to a logo, or by the two arrows beside the label (most of a screenful each,
+ * disabled at the ends). The row fades out on the right while more logos are that way. The arrows are in the server's HTML, so
+ * nothing shifts when the script starts; CSS hides them from 761px, and they are left out when every logo fits.
  */
 export function BrandsPanel({ brands, page }: { brands?: Brand[] | null; page: Audience }) {
+  const listRef = useRef<HTMLUListElement>(null)
+  const [scrolls, setScrolls] = useState(true)
+  const [atStart, setAtStart] = useState(true)
+  const [atEnd, setAtEnd] = useState(false)
+
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const measure = () => {
+      const max = list.scrollWidth - list.clientWidth
+      setScrolls(max > 1)
+      setAtStart(list.scrollLeft <= 1)
+      setAtEnd(list.scrollLeft >= max - 1)
+    }
+    measure()
+    list.addEventListener('scroll', measure, { passive: true })
+    const ro = new ResizeObserver(measure)
+    ro.observe(list)
+    return () => {
+      list.removeEventListener('scroll', measure)
+      ro.disconnect()
+    }
+  }, [brands?.length])
+
   if (!brands?.length) return null
+
+  const move = (dir: 1 | -1) => {
+    const list = listRef.current
+    if (list) list.scrollBy({ left: dir * list.clientWidth * 0.8, behavior: 'smooth' })
+  }
+
+  const fade = scrolls && !atEnd ? ' brands-list--more-after' : ''
 
   return (
     <section className="brands" aria-labelledby="brands-label">
-      <h2 id="brands-label" className="brands-label">
-        Brands we support
-      </h2>
-      <ul className="brands-list">
+      <div className="brands-head">
+        <h2 id="brands-label" className="brands-label">
+          Brands we support
+        </h2>
+        {scrolls && (
+          <div className="brands-arrows">
+            <button type="button" className="brands-arrow" aria-label="Previous brands" disabled={atStart} onClick={() => move(-1)}>
+              ←
+            </button>
+            <button type="button" className="brands-arrow" aria-label="Next brands" disabled={atEnd} onClick={() => move(1)}>
+              →
+            </button>
+          </div>
+        )}
+      </div>
+      <ul ref={listRef} className={`brands-list${fade}`}>
         {brands.map((b) => {
           const size = hasAsset(b.logo) ? logoSize(b.logo) : null
           return (
