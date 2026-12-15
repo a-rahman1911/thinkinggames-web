@@ -68,6 +68,19 @@ h1,h2,h3,p{margin:0}
 /* A name standing in for a missing logo is cut with an ellipsis when the chip is narrower than it */
 .brand-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .brand img{display:block;height:auto;width:auto;max-width:100%;max-height:44px;min-width:0;object-fit:contain;mix-blend-mode:multiply}
+/* Round 23b: with the page layout "Games first" the strip sits in a navy box (BrandsPanel tone="navy"); the classic
+   layout doesn't use these rules. The tiles stay white, so the logos keep mix-blend-mode:multiply. The track sits
+   inside the box's padding, so a row that scrolls is clipped at the box's inner edge. */
+.brands--navy{background:var(--ink);border-radius:20px;padding:22px 24px 24px}
+@media (max-width:640px){.brands--navy{padding:18px 16px 18px}}
+.brands--navy .brands-label{color:var(--orange)}
+.brands--navy .brands-arrow{border-color:#fff;background:transparent;color:#fff}
+.brands--navy .brands-arrow:hover{background:#fff;color:var(--ink)}
+.brands--navy .brands-arrow:disabled{opacity:.4;background:transparent;color:#fff}
+/* No visible border. On hover 2px of orange (the 1px border and 1px of inset shadow inside it), so the tile keeps its
+   size and nothing shifts */
+.brands--navy .brand{border-color:#fff;transition:border-color .15s,box-shadow .15s}
+.brands--navy .brand:hover{border-color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange)}
 
 /* Shared */
 .tag{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--soft)}

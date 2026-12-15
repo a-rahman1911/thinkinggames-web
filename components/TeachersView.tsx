@@ -97,7 +97,7 @@ export function TeachersView({ data, savedList, ideas }: { data: TeachersData; s
       >
         <div className="challenge-stack">
           {!gamesFirst && <ChallengeBanner data={page?.challenge} audience="teachers" />}
-          <BrandsPanel brands={data.brands} page="teachers" />
+          <BrandsPanel brands={data.brands} page="teachers" tone={gamesFirst ? 'navy' : undefined} />
         </div>
 
         <section className="to-top-area" style={{ display: 'flex', flexDirection: 'column', gap: q ? 20 : 32 }}>

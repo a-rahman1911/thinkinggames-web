@@ -23,6 +23,33 @@ Running record of what is done, what is open, and decisions made. Updated in eac
 - Task B, games backend: games now carry facts (age range, minutes, players, cost, offline, no reading, platforms, skills, feels like, when, moments, show on) and lib/derive.ts turns them into filters, badges, the "Builds" line (now the skills line, round 12) and sort order. filterOption documents and sanity/groups.ts are gone. New skill and whenOption documents. Spreadsheet import at scripts/import-games.mts. Seed rewritten to the new model. Studio lists Games, Teacher moments, Skills, When options.
 
 - 2026-10-19: Vercel is connected and live. Production domain: https://thinkinggames-web.vercel.app/. Main deploys on every merge. The Sanity webhook points to /api/revalidate on that domain, so a publish in Studio goes live in seconds without a redeploy. **To check a deploy, fetch the production domain and look at what it serves; do not rely on GitHub commit statuses or check runs** (Vercel posts none on this repository).
+- 2026-12-15, round 23b, **games first: the brands strip in a navy box.** From brief R23b ("Giving the brands we support a darker background"). Round 23 was already merged, so this is a new branch from `main` and a new PR. Design: "Top Of Page Options.dc.html", option 1 ("Navy brands box"). That file is not in the repo or on the artifacts this session can open, so the box was built from the values in the brief. **The live documents already have "Page layout" set to "Games first" on both pages** (read 2026-12-15), so **the navy box shows on the live site as soon as this is deployed**. The classic layout is unchanged. **Nothing was written to the production dataset**: the builds and checks only read it, and the layouts were overlaid in memory (`scripts/ideas-fixtures/mock.cjs`). Evidence: `docs/screenshots/round23b/evidence.md`.
+  - **Files.**
+    - `components/BrandsPanel.tsx`: a `tone` prop. `tone="navy"` adds the class `brands--navy`; without it the markup is exactly as before.
+    - `components/ParentsView.tsx` and `components/TeachersView.tsx`: pass `tone="navy"` when the layout is "Games first".
+    - `app/globals.css`: the `.brands--navy` rules.
+    - `sanity/schemas.ts`: the Page layout field's description now says "in a navy box". It's the same field, with no new values.
+    - `README.md` and `docs/screenshots/round23b/`.
+  - **The navy box (games first only).**
+    - **The box:** background `var(--ink)` (#1e1e4e), radius 20px, padding 22px 24px 24px; up to 640px, 18px 16px 18px.
+    - **"Brands we support":** orange #f27332 (5.4:1 on the navy).
+    - **Arrows:** no fill, a 2px white border and a white arrow. Hover: white fill, ink arrow. Disabled: 40% opacity, no change on hover.
+    - **Tiles:** white, with their 1px border white, so no visible edge. Hover: the border turns orange, plus 1px of orange inset shadow inside it, so the orange is 2px and the tile keeps its size. The logos keep `mix-blend-mode: multiply`.
+    - **Focus:** unchanged, the site's orange outline. It is visible around the arrows on the navy and inside the white tiles.
+    - **Scrolling:** the row of tiles still scrolls sideways inside the box, and is clipped at the box's inner edge.
+    - **Unchanged:** the strip's place, its contents, its scrolling, the arrows' behaviour, `brand_clicked`, and the gaps above and below the strip. In games first the page's HTML is `main`'s apart from the one class.
+  - **Checks.**
+    - **Screenshots** at 1440, 1024, 768 and 390, both pages, games first: the first screen; the box with the arrows at the start, in the middle and at the end; a tile hovered and an arrow hovered; keyboard focus on an arrow and on a tile.
+    - **Classic against `main`:** the same HTML and 0 differing pixels on `/parents`, `/teachers` and `/` at all four widths.
+    - **`npm test`:** 216 pass. **`npx tsc --noEmit`:** clean. **`next build`:** passes.
+  - **Differs from the brief, or was decided here.**
+    - **The first game moves down 46px (36px up to 640px).** This is check 3 of the brief, and it doesn't pass. The brief also asks for the gaps above and below the strip to stay as they are, and they do (measured: unchanged at every width). So the box's own top and bottom padding (22 + 24, or 18 + 18) adds to the height above the games. Both can't hold at once.
+      - The first games (Parents) and the first moment (Teachers) are still on the first screen wherever they were before.
+      - The tightest is Teachers at 1024×768: 54px of the first moment shows, where 100px did.
+      - The owner's call is in the PR: keep it, or pull the gaps in so the games stay where they were.
+    - **"In the middle" from 761px up.** The arrows move five tiles a click, and there are 10 brands, so one click goes straight from the start to the end there. That was already so on `main`. The middle screenshot is the row slid two tiles, as a swipe does. At 390 it is one click.
+    - **The 2px hover border** is the existing 1px border plus 1px of inset shadow. A 2px border would have changed the tile's inner size by 2px, which the brief says must not happen.
+  - **After the merge.** Nothing to set in Studio: "Page layout" is already "Games first" on both pages.
 - 2026-12-15, round 23, **a "Page layout" switch on Parents and Teachers (games first: the Challenge moves into the list), and a once-per-visit "engaged" event.** From brief R23 ("Making the challenge less prominent"). Design: "Page Layout Options.dc.html", option C; that file is not in the repo, so the card and the row were built from the values in the brief. **With the new field empty (as now), both pages look as on `main`**: same HTML, and the same pixels except the known noise at the corners of game pictures (checked on `/`, `/parents` and `/teachers` at 1440, 1024, 768 and 390). **What does change on deploy is tracking:** every event from the two pages gains `layout: classic`, `challenge_clicked` gains `surface: band`, and the engaged events start (below). **Nothing was written to the production dataset**: the builds and checks only read it, and the new values were overlaid in memory (`scripts/ideas-fixtures/mock.cjs`). Evidence: `docs/screenshots/round23/evidence.md`.
   - **Files.**
     - New:

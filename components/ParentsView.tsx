@@ -219,7 +219,7 @@ export function ParentsView({ data, savedList, ideas }: { data: ParentsData; sav
 
       <div className="wrap challenge-stack" style={{ paddingTop: 'clamp(24px,3vw,32px)' }}>
         {!gamesFirst && <ChallengeBanner data={page?.challenge} audience="parents" />}
-        <BrandsPanel brands={data.brands} page="parents" />
+        <BrandsPanel brands={data.brands} page="parents" tone={gamesFirst ? 'navy' : undefined} />
       </div>
 
       <main className="wrap lib" style={{ paddingBlock: 'clamp(24px,3vw,32px) clamp(64px,8vw,112px)' }}>

@@ -40,8 +40,11 @@ const logoUrl = (logo: NonNullable<Brand['logo']>) =>
  * "Brands we support", under the Challenge banner: a carousel of logo chips, five visible at a time (about two
  * and a half on phones). It moves only when the visitor moves it: the two arrows (one screenful each), a swipe,
  * or tabbing to a chip. A brand without a logo shows its name as text. Hidden when the page has no brands.
+ *
+ * `tone="navy"` (round 23b, with the page layout "Games first") draws the strip in a navy box: the look only
+ * (`.brands--navy` in app/globals.css). Without it the markup is exactly as before.
  */
-export function BrandsPanel({ brands, page }: { brands?: Brand[] | null; page: Audience }) {
+export function BrandsPanel({ brands, page, tone }: { brands?: Brand[] | null; page: Audience; tone?: 'navy' }) {
   const trackRef = useRef<HTMLDivElement>(null)
   // More than five brands never fit, at any width, so the arrows are in the server-rendered HTML then.
   // With five or fewer they appear after measuring, only if the track really scrolls (it does on phones).
@@ -82,7 +85,7 @@ export function BrandsPanel({ brands, page }: { brands?: Brand[] | null; page: A
   }
 
   return (
-    <section className="brands" aria-labelledby="brands-label">
+    <section className={tone === 'navy' ? 'brands brands--navy' : 'brands'} aria-labelledby="brands-label">
       <div className="brands-head">
         <h2 id="brands-label" className="brands-label">
           Brands we support
