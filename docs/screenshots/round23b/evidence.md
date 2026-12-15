@@ -4,7 +4,7 @@ Checked on 2026-12-15 against production builds (`next build` + `next start`) of
 
 ## How it was checked
 
-- **Four builds**, all against a read-only copy of the production dataset, read 2026-12-15. The layout was set **in memory only** by `scripts/ideas-fixtures/mock.cjs` (`EXTRA_FIXTURES`). Nothing was written to Sanity.
+- **Four builds**, all against a read-only copy of the production dataset, read 2026-12-15. They were redone after the gaps were tightened; every number and screenshot here is from that second run. The layout was set **in memory only** by `scripts/ideas-fixtures/mock.cjs` (`EXTRA_FIXTURES`). Nothing was written to Sanity.
   - **M**: `main`, classic (port 3100).
   - **G0**: `main`, games first: the strip without the box (port 3200).
   - **P**: this branch, classic (port 3000).
@@ -61,7 +61,11 @@ Checked on 2026-12-15 against production builds (`next build` + `next start`) of
   - On the arrow: the site's 3px orange outline, 2px outside the button, on the navy.
   - On a tile: the same outline drawn 3px inside the tile (`outline-offset: -3px`, unchanged), on the white.
   - Both are clearly visible in the shots.
-- **The markup in games first:** the same as `main`'s games first, character for character, except for the one class `brands--navy` on the strip's `section` (checked on `/parents`, `/teachers` and `/`). So the contents, the order, the arrows' code and `brand_clicked` are untouched.
+- **The markup in games first:** the same as `main`'s games first, character for character, except for two things (checked on `/parents`, `/teachers` and `/`):
+  - the class `brands--navy` on the strip's `section`;
+  - the spacing values around it: on Parents, the strip's top padding and the library's top padding; on Teachers, the main column's top padding and gap.
+
+  So the contents, the order, the arrows' code and `brand_clicked` are untouched.
 
 ## 2. Classic is `main`
 
@@ -86,28 +90,41 @@ There's no `brands--navy` on any classic page, and the dark Challenge band is th
 
 ## 3. Where the first game starts
 
-**This check does not pass as the brief wrote it.** The brief's rule that the gaps stay as they are holds exactly. Because of that, the first game moves down by the box's own top and bottom padding: 46px from 641px up, 36px at 390. No layout can keep both the gaps and the games where they were. This was left for the owner to decide (see the PR).
+**Changed after the first review.** The owner chose to tighten the space around the box. The box separates itself, so in games first the space above it shrinks by the box's top padding and the space below by its bottom padding. The box's own padding is unchanged. Where that would leave less than 3px (641 to about 900px wide), the space stops at 3px. The rule is `aroundNavy()` in `components/BrandsPanel.tsx`, with the values in `app/globals.css` (`--navy-pad-top`, `--navy-pad-bottom`, `--navy-gap-min`). When a page has no brands there is no box, and the space stays as it was.
 
-CSS pixels from the top of the page. "Without the box" is G0 (`main`, games first); "with" is G (this branch).
+Positions are CSS pixels from the top of the page, to two decimals as the browser reports them:
 
-| Width (window) | Page | Headline → strip | Strip → what follows | Strip height | First game (Parents) or first moment (Teachers): without → with the box |
+- **Before the box** is G0 (`main`, games first).
+- **Box, gaps kept** is the first version of this PR (e50fdb6).
+- **Now** is G (this branch).
+
+| Width (window) | Page | Space above the strip: before → now | Space below: before → now | First game (Parents) / first moment (Teachers): before the box → box, gaps kept → **now** |
+|---|---|---|---|---|
+| 1440 (900) | Parents | 32 → 10 | 32 → 8 | 558.8 → 604.8 → **558.8 (0)** |
+| 1024 (768) | Parents | 30.72 → 8.72 | 30.72 → 6.72 | 534.7 → 580.7 → **534.7 (0)** |
+| 768 (1024) | Parents | 24 → 3 | 24 → 3 | 599.59 → 645.59 → **603.59 (+4)** |
+| 390 (844) | Parents | 24 → 6 | 24 → 6 | 635.16 → 671.16 → **635.16 (0)** |
+| 1440 (900) | Teachers | 32 → 10 | 32 → 8 | 640.81 → 686.81 → **640.81 (0)** |
+| 1024 (768) | Teachers | 30.72 → 8.72 | 32 → 8 | 668.28 → 714.28 → **668.28 (0)** |
+| 768 (1024) | Teachers | 24 → 3 | 32 → 8 | 635.69 → 681.69 → **636.69 (+1)** |
+| 390 (844) | Teachers | 24 → 6 | 32 → 14 | 919.83 → 955.83 → **919.83 (0)** |
+
+**What the two spaces are:**
+
+- **Above:** from the bottom of the headline's subline to the top of the strip.
+- **Below:** on Parents, to the inside of the library's top padding (where the search box starts); on Teachers, to the "What's the moment?" section.
+- The strip is 130px tall without the box. With it, it is 176px, or 166px up to 640px.
+
+**Between the four widths** (window 900px tall; the shift of the first game against "before the box"):
+
+| Width | 640 | 641–800 | 833 | 860 | 900 and up |
 |---|---|---|---|---|---|
-| 1440 (900) | Parents | 32 → 32 | 32 → 32 | 130 → 176 | 559 → 605 (+46) |
-| 1024 (768) | Parents | 31 → 31 | 32 → 32 | 130 → 176 | 535 → 581 (+46) |
-| 768 (1024) | Parents | 24 → 24 | 32 → 32 | 130 → 176 | 600 → 646 (+46) |
-| 390 (844) | Parents | 24 → 24 | 32 → 32 | 130 → 166 | 635 → 671 (+36) |
-| 1440 (900) | Teachers | 32 → 32 | 32 → 32 | 130 → 176 | 641 → 687 (+46) |
-| 1024 (768) | Teachers | 31 → 31 | 32 → 32 | 130 → 176 | 668 → 714 (+46) |
-| 768 (1024) | Teachers | 24 → 24 | 32 → 32 | 130 → 176 | 636 → 682 (+46) |
-| 390 (844) | Teachers | 24 → 24 | 32 → 32 | 130 → 166 | 920 → 956 (+36) |
+| Parents | 0 | +4 | +2 | +1.2 | 0 |
+| Teachers | 0 | +1 | 0 | 0 | 0 |
 
-(On Parents, "strip → what follows" is the library's 32px top padding; on Teachers it is the 32px gap above the moments section.)
+So the first game and the first moment start within 4px of where they did before the box, at every width.
 
-**What this means on the first screen:**
-
-- The first games (Parents) and the first moment (Teachers) are still on the first screen wherever they were before.
-- The tightest is Teachers at 1024×768: 54px of the first moment shows, where 100px did before.
-- Teachers at 390 was already below the first screen and still is (the filters come first, as on `main`).
+**The tightest place** is 641 to about 900px. There the box is 3px under the subline, and on Parents 3px above the search box ([768](1-first-parents-768.jpg)).
 
 ## 4. Tests, type check, build
 

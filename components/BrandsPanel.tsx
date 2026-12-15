@@ -6,6 +6,14 @@ import type { Audience } from '@/lib/audience'
 import { urlFor } from '@/sanity/client'
 import type { Brand } from '@/sanity/types'
 
+/**
+ * Games first (round 23b): the space above or below the navy box, given `space`, the page's space there without it.
+ * The box separates itself, so the space shrinks by the box's own top or bottom padding, never below --navy-gap-min
+ * (app/globals.css). The games then start where they did before the box.
+ */
+export const aroundNavy = (space: string, side: 'top' | 'bottom') =>
+  `max(var(--navy-gap-min), calc(${space} - var(--navy-pad-${side})))`
+
 /** The box a logo is fitted into, in CSS pixels. The chip's CSS caps the height at BOX.h and the width at the chip. */
 const BOX = { w: 180, h: 44 }
 

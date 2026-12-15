@@ -71,8 +71,13 @@ h1,h2,h3,p{margin:0}
 /* Round 23b: with the page layout "Games first" the strip sits in a navy box (BrandsPanel tone="navy"); the classic
    layout doesn't use these rules. The tiles stay white, so the logos keep mix-blend-mode:multiply. The track sits
    inside the box's padding, so a row that scrolls is clipped at the box's inner edge. */
-.brands--navy{background:var(--ink);border-radius:20px;padding:22px 24px 24px}
-@media (max-width:640px){.brands--navy{padding:18px 16px 18px}}
+.brands--navy{background:var(--ink);border-radius:20px;padding:var(--navy-pad-top) var(--navy-pad-x) var(--navy-pad-bottom)}
+/* The box's padding, and the least space left above and below it. The box separates itself, so the pages shrink the
+   space around it by its own top and bottom padding (aroundNavy() in components/BrandsPanel.tsx): the games start
+   where they did without the box. Where that would leave less than --navy-gap-min (about 641 to 900px wide), the
+   space stops there and the games start up to 4px lower. */
+:root{--navy-pad-top:22px;--navy-pad-x:24px;--navy-pad-bottom:24px;--navy-gap-min:3px}
+@media (max-width:640px){:root{--navy-pad-top:18px;--navy-pad-x:16px;--navy-pad-bottom:18px}}
 .brands--navy .brands-label{color:var(--orange)}
 .brands--navy .brands-arrow{border-color:#fff;background:transparent;color:#fff}
 .brands--navy .brands-arrow:hover{background:#fff;color:var(--ink)}

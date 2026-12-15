@@ -25,9 +25,9 @@ Running record of what is done, what is open, and decisions made. Updated in eac
 - 2026-10-19: Vercel is connected and live. Production domain: https://thinkinggames-web.vercel.app/. Main deploys on every merge. The Sanity webhook points to /api/revalidate on that domain, so a publish in Studio goes live in seconds without a redeploy. **To check a deploy, fetch the production domain and look at what it serves; do not rely on GitHub commit statuses or check runs** (Vercel posts none on this repository).
 - 2026-12-15, round 23b, **games first: the brands strip in a navy box.** From brief R23b ("Giving the brands we support a darker background"). Round 23 was already merged, so this is a new branch from `main` and a new PR. Design: "Top Of Page Options.dc.html", option 1 ("Navy brands box"). That file is not in the repo or on the artifacts this session can open, so the box was built from the values in the brief. **The live documents already have "Page layout" set to "Games first" on both pages** (read 2026-12-15), so **the navy box shows on the live site as soon as this is deployed**. The classic layout is unchanged. **Nothing was written to the production dataset**: the builds and checks only read it, and the layouts were overlaid in memory (`scripts/ideas-fixtures/mock.cjs`). Evidence: `docs/screenshots/round23b/evidence.md`.
   - **Files.**
-    - `components/BrandsPanel.tsx`: a `tone` prop. `tone="navy"` adds the class `brands--navy`; without it the markup is exactly as before.
-    - `components/ParentsView.tsx` and `components/TeachersView.tsx`: pass `tone="navy"` when the layout is "Games first".
-    - `app/globals.css`: the `.brands--navy` rules.
+    - `components/BrandsPanel.tsx`: a `tone` prop. `tone="navy"` adds the class `brands--navy`; without it the markup is exactly as before. Also `aroundNavy()`, the space above or below the box (below).
+    - `components/ParentsView.tsx` and `components/TeachersView.tsx`: in games first, when the page has brands, pass `tone="navy"` and tighten the space around the strip.
+    - `app/globals.css`: the `.brands--navy` rules, and `--navy-pad-top`, `--navy-pad-x`, `--navy-pad-bottom` and `--navy-gap-min` on `:root`.
     - `sanity/schemas.ts`: the Page layout field's description now says "in a navy box". It's the same field, with no new values.
     - `README.md` and `docs/screenshots/round23b/`.
   - **The navy box (games first only).**
@@ -37,16 +37,23 @@ Running record of what is done, what is open, and decisions made. Updated in eac
     - **Tiles:** white, with their 1px border white, so no visible edge. Hover: the border turns orange, plus 1px of orange inset shadow inside it, so the orange is 2px and the tile keeps its size. The logos keep `mix-blend-mode: multiply`.
     - **Focus:** unchanged, the site's orange outline. It is visible around the arrows on the navy and inside the white tiles.
     - **Scrolling:** the row of tiles still scrolls sideways inside the box, and is clipped at the box's inner edge.
-    - **Unchanged:** the strip's place, its contents, its scrolling, the arrows' behaviour, `brand_clicked`, and the gaps above and below the strip. In games first the page's HTML is `main`'s apart from the one class.
+    - **The space around it (decided by the owner after the first review).** The box separates itself, so in games first the space above it shrinks by its top padding and the space below by its bottom padding, never below 3px.
+      - The first game (Parents) and the first moment (Teachers) start where they did before the box: to the pixel at 1440, 1024 and 390.
+      - At 768 they are 4px lower on Parents and 1px lower on Teachers. Across all widths it is at most 4px (Parents, 641 to 800px), where the 3px floor applies.
+      - The spaces, from 1440 down to 768:
+        - above the box: 10, 8.7, then 3px;
+        - below it: 8, 6.7, then 3px on Parents, and 8px on Teachers.
+      - At 390: 6px above, and 6px below on Parents (14px on Teachers).
+      - When a page has no brands, there is no box and the space stays as it was.
+    - **Unchanged:** the strip's place, its contents, its scrolling, the arrows' behaviour and `brand_clicked`. In games first the page's HTML is `main`'s apart from the class and those spacing values.
   - **Checks.**
     - **Screenshots** at 1440, 1024, 768 and 390, both pages, games first: the first screen; the box with the arrows at the start, in the middle and at the end; a tile hovered and an arrow hovered; keyboard focus on an arrow and on a tile.
-    - **Classic against `main`:** the same HTML and 0 differing pixels on `/parents`, `/teachers` and `/` at all four widths.
+    - **Classic against `main`:** the same HTML and 0 differing pixels on `/parents`, `/teachers` and `/` at all four widths (checked again after the gaps were tightened).
+    - **Where the games start, before and after:** `docs/screenshots/round23b/evidence.md`, section 3.
+    - **Not checked in a browser:** a games-first page with no brands (nothing shown, the space as before); it is one condition in each page.
     - **`npm test`:** 216 pass. **`npx tsc --noEmit`:** clean. **`next build`:** passes.
   - **Differs from the brief, or was decided here.**
-    - **The first game moves down 46px (36px up to 640px).** This is check 3 of the brief, and it doesn't pass. The brief also asks for the gaps above and below the strip to stay as they are, and they do (measured: unchanged at every width). So the box's own top and bottom padding (22 + 24, or 18 + 18) adds to the height above the games. Both can't hold at once.
-      - The first games (Parents) and the first moment (Teachers) are still on the first screen wherever they were before.
-      - The tightest is Teachers at 1024×768: 54px of the first moment shows, where 100px did.
-      - The owner's call is in the PR: keep it, or pull the gaps in so the games stay where they were.
+    - **The gaps around the box are tighter than the brief's "stays as it is".** The first version kept them, and the first game then started 46px lower (36px up to 640px), which broke the brief's check 3. The owner chose to tighten the gaps (above). The 3px floor between 641 and about 900px was decided here, so that the box never touches the subline or the search box; it costs up to 4px.
     - **"In the middle" from 761px up.** The arrows move five tiles a click, and there are 10 brands, so one click goes straight from the start to the end there. That was already so on `main`. The middle screenshot is the row slid two tiles, as a swipe does. At 390 it is one click.
     - **The 2px hover border** is the existing 1px border plus 1px of inset shadow. A 2px border would have changed the tile's inner size by 2px, which the brief says must not happen.
   - **After the merge.** Nothing to set in Studio: "Page layout" is already "Games first" on both pages.
