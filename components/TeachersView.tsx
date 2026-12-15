@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BackToTop } from './BackToTop'
-import { BrandsPanel, aroundNavy } from './BrandsPanel'
+import { BrandsPanel } from './BrandsPanel'
 import { ChallengeBanner, ChallengeRow, showChallenge } from './ChallengeBanner'
 import { TeacherGameRow } from './GameBits'
 import { Header } from './Header'
@@ -26,9 +26,6 @@ export function TeachersView({ data, savedList, ideas }: { data: TeachersData; s
   const layout = pageLayout(page?.layout)
   const gamesFirst = layout === 'gamesFirst'
   notePageLayout('teachers', layout)
-  // Round 23b: games first draws the brands strip in a navy box, and the space around the box shrinks by its padding.
-  // Only when there are brands: with none there is no box, and the space stays as it was.
-  const navyBox = gamesFirst && !!data.brands?.length
   const space = 'clamp(24px,3vw,32px)'
   // Games inside a moment keep the order of the moment's games list (set by hand in Studio). lib/derive.ts; the
   // page's structured data lists the games in this same order.
@@ -100,13 +97,13 @@ export function TeachersView({ data, savedList, ideas }: { data: TeachersData; s
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: navyBox ? aroundNavy('32px', 'bottom') : 32,
-          paddingBlock: `${navyBox ? aroundNavy(space, 'top') : space} clamp(64px,8vw,112px)`,
+          gap: 32,
+          paddingBlock: `${space} clamp(64px,8vw,112px)`,
         }}
       >
         <div className="challenge-stack">
           {!gamesFirst && <ChallengeBanner data={page?.challenge} audience="teachers" />}
-          <BrandsPanel brands={data.brands} page="teachers" tone={navyBox ? 'navy' : undefined} />
+          <BrandsPanel brands={data.brands} page="teachers" />
         </div>
 
         <section className="to-top-area" style={{ display: 'flex', flexDirection: 'column', gap: q ? 20 : 32 }}>
