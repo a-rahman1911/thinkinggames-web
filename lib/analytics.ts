@@ -11,11 +11,16 @@
 //
 // Round 21: the Google tag and the Meta Pixel run behind the same consent, from lib/ads.ts, which only this file
 // imports. They start in `startAnalytics` and stop in `stopAnalytics`, next to PostHog; `track()` hands them each
-// event and they keep only a game opened (`card_clicked`). See docs/STATUS.md.
+// event and they keep only a game opened (`card_clicked`) and (round 23) the engaged events. See docs/STATUS.md.
+//
+// Round 23: every event sent from the Parents page (and `/`) or the Teachers page carries `layout` (lib/page-layout.ts),
+// and the first time in a visit that a visitor there opens a game, saves one, clicks a brand or a Challenge button,
+// `parent_engaged` or `teacher_engaged` follows (once per persona per visit, `engagedEvent` and `engagedOnce`).
 
 import type { AdIds } from './ad-ids.ts'
-import { adsPageShown, adsTrack, isAdStorageName, startAds, stopAds } from './ads.ts'
-import { AUDIENCE_COOKIE, type Audience } from './audience.ts'
+import { ENGAGED, adsPageShown, adsTrack, isAdStorageName, startAds, stopAds } from './ads.ts'
+import { AUDIENCE_COOKIE, isAudience, type Audience } from './audience.ts'
+import { layoutProp, pageAudience, type LayoutProp, type PageLayout } from './page-layout.ts'
 import { POSTHOG_RELAY } from './relay.ts'
 import { siteName } from './site.ts'
 
@@ -207,9 +212,17 @@ export function searchQuery(raw: string | null | undefined): string | null {
 
 /**
  * These are sent by a click that leaves the site in a new tab. They are sent with the beacon transport, so they are
- * not lost if the page closes. `second_game_opened` is sent by the same click as its `card_clicked`.
+ * not lost if the page closes. `second_game_opened` is sent by the same click as its `card_clicked`, and (round 23) an
+ * engaged event by the same click as its action.
  */
-export const OUTBOUND_EVENTS = new Set(['card_clicked', 'challenge_clicked', 'brand_clicked', 'second_game_opened'])
+export const OUTBOUND_EVENTS = new Set([
+  'card_clicked',
+  'challenge_clicked',
+  'brand_clicked',
+  'second_game_opened',
+  ENGAGED.parent.posthog,
+  ENGAGED.teacher.posthog,
+])
 
 // ---- The second game (round 20) ----
 // `second_game_opened` is sent once per browser, right after the `card_clicked` of the second different game it opens
@@ -260,6 +273,61 @@ export const secondGameOpened = (card: Props): Sent =>
 /** On every event: which site this is (the old WordPress site sent none) and the visitor's persona, when they have chosen. */
 export const superProps = (cookies: string | null | undefined): Sent => clean({ site_version: 'next', persona: personaFromCookies(cookies) })
 
+// ---- Engaged (round 23) ----
+// The first time in a visit that a visitor, on the Parents page (and `/`) or the Teachers page, opens a game, saves
+// one, clicks a brand or one of the Challenge's buttons, `parent_engaged` or `teacher_engaged` is sent right after
+// that action's own event. Once per persona per visit: a visit is the browser tab's session (sessionStorage).
+
+/** What the visitor did, as the `action` property says it. */
+export type EngagedAction = 'game_opened' | 'game_saved' | 'brand_clicked' | 'challenge_clicked'
+
+/** The four actions: the event each already sends, and the `action` it counts as. `game_saved` is only sent when saving. */
+export const ENGAGING_EVENTS: Readonly<Record<string, EngagedAction>> = {
+  card_clicked: 'game_opened',
+  game_saved: 'game_saved',
+  brand_clicked: 'brand_clicked',
+  challenge_clicked: 'challenge_clicked',
+}
+
+/** Where the personas already sent in this visit are kept (sessionStorage). Removed with the other tracking values. */
+export const ENGAGED_KEY = 'tg_engaged'
+
+/**
+ * The engaged event an action's own event makes (before the once-per-visit rule), or null when it is not one of the
+ * four actions or carries no persona.
+ * - The persona is the one the action's event carries: `persona` on `card_clicked`, `game_saved` and
+ *   `challenge_clicked`; `brand_clicked` carries the page instead (`parents` or `teachers`), which is the same thing.
+ * - `content_name`: the game's name, the brand's name or the Challenge button's label.
+ * - `layout`: the page's layout (`layoutAt`).
+ */
+export function engagedEvent(name: string, props: Props, layout?: LayoutProp | null): { persona: Persona; name: string; props: Sent } | null {
+  const action = Object.prototype.hasOwnProperty.call(ENGAGING_EVENTS, name) ? ENGAGING_EVENTS[name] : undefined
+  if (!action) return null
+  const persona = props.persona === 'parent' || props.persona === 'teacher' ? props.persona : isAudience(props.page) ? toPersona(props.page) : null
+  if (!persona) return null
+  const content = action === 'brand_clicked' ? props.brand : action === 'challenge_clicked' ? props.band : props.game
+  return { persona, name: ENGAGED[persona].posthog, props: clean({ action, persona, layout, content_name: content }) }
+}
+
+/** The personas already sent in this visit, as stored. Anything this site did not write counts as none. */
+export function parseEngaged(raw: string | null | undefined): Persona[] {
+  if (!raw) return []
+  try {
+    const v: unknown = JSON.parse(raw)
+    if (Array.isArray(v)) return (['parent', 'teacher'] as const).filter((p) => v.includes(p))
+  } catch {
+    // Not JSON: treated as nothing stored.
+  }
+  return []
+}
+
+export const engagedValue = (personas: Persona[]): string => JSON.stringify(personas)
+
+/** The rule: send unless this persona was already sent in this visit; `next` is what to keep from now on. */
+export function engagedOnce(sent: Persona[], persona: Persona): { send: boolean; next: Persona[] } {
+  return sent.includes(persona) ? { send: false, next: sent } : { send: true, next: [...sent, persona] }
+}
+
 // ---------------------------------------------------------------------------------------------------
 // track(), and PostHog behind it. Browser only from here on.
 // ---------------------------------------------------------------------------------------------------
@@ -280,6 +348,25 @@ type Sink = {
 let sink: Sink | null = null
 const onStart = new Set<() => void>()
 
+// ---- The page's layout (round 23) ----
+// The Parents and Teachers views say which layout they show while they render (`notePageLayout`), before the page's
+// first event: PostHog counts the page view of a move between pages once the new page has rendered. Each event then
+// gets the layout of the page it is sent from (`layoutAt`): from PostHog's `before_send` (so page views, clicks and
+// surveys have it too) and in the review mode's console. Not stored anywhere: on any other page it is absent.
+const pageLayouts: Partial<Record<Audience, LayoutProp>> = {}
+
+/** Called by components/ParentsView.tsx and TeachersView.tsx as they render. Does nothing on the server. */
+export function notePageLayout(audience: Audience, layout: PageLayout): void {
+  if (typeof window === 'undefined') return
+  pageLayouts[audience] = layoutProp(layout)
+}
+
+/** The `layout` an event sent from `pathname` carries, or undefined on any page but Parents (and `/`) and Teachers. */
+export function layoutAt(pathname: string | null | undefined): LayoutProp | undefined {
+  const audience = pageAudience(pathname)
+  return audience ? pageLayouts[audience] : undefined
+}
+
 export const isTracking = () => sink !== null
 
 /**
@@ -295,6 +382,46 @@ export function track(name: string, props: Props = {}): void {
     sink.capture(name, sent, OUTBOUND_EVENTS.has(name))
   }
   adsTrack(name, sent)
+  if (sink) trackEngaged(name, sent)
+}
+
+// The personas sent this visit, for this page only: what is left if sessionStorage is blocked. Emptied on Decline.
+let engagedOnPage: Persona[] = []
+
+function recallEngaged(): Persona[] {
+  try {
+    const stored = window.sessionStorage.getItem(ENGAGED_KEY)
+    if (stored !== null) return parseEngaged(stored)
+  } catch {
+    // Storage is blocked: this page's memory is used.
+  }
+  return engagedOnPage
+}
+
+function rememberEngaged(personas: Persona[]): void {
+  engagedOnPage = personas
+  try {
+    window.sessionStorage.setItem(ENGAGED_KEY, engagedValue(personas))
+  } catch {
+    // Storage is blocked or full: only this page remembers.
+  }
+}
+
+/**
+ * Round 23. Right after one of the four actions' own event, on the Parents page (and `/`) or the Teachers page: the
+ * engaged event, if this persona has not sent one in this visit. Only runs while tracking is on (in the review mode
+ * too, which keeps the same value in sessionStorage and sends nothing), so nothing is stored before that.
+ */
+function trackEngaged(name: string, sent: Sent): void {
+  if (!Object.prototype.hasOwnProperty.call(ENGAGING_EVENTS, name)) return
+  const path = window.location.pathname
+  if (!pageAudience(path)) return
+  const engaged = engagedEvent(name, sent, layoutAt(path))
+  if (!engaged) return
+  const { send, next } = engagedOnce(recallEngaged(), engaged.persona)
+  if (!send) return
+  rememberEngaged(next)
+  track(engaged.name, engaged.props)
 }
 
 /**
@@ -354,9 +481,10 @@ export function trackGameOpened(card: Props): void {
   if (send) track(SECOND_GAME_EVENT, secondGameOpened(card))
 }
 
-// PostHog's own names, and the site's own for `second_game_opened`. Removed when a visitor declines.
+// PostHog's own names, and the site's own for `second_game_opened` and (round 23) the engaged events. Removed when a
+// visitor declines.
 const PH_PREFIXES = ['ph_', '__ph_', 'dmn_chk_', 'seenSurvey_', 'inProgressSurvey_', 'lastSeenSurveyDate', '_postHogToolbarParams']
-const isPostHogName = (name: string) => name === GAMES_OPENED_KEY || PH_PREFIXES.some((p) => name.startsWith(p))
+const isPostHogName = (name: string) => name === GAMES_OPENED_KEY || name === ENGAGED_KEY || PH_PREFIXES.some((p) => name.startsWith(p))
 // Round 21: the Google tag's and the Meta Pixel's cookies and stored values (`isAdStorageName` in lib/ads.ts).
 const isTrackingName = (name: string) => isPostHogName(name) || isAdStorageName(name)
 
@@ -368,7 +496,10 @@ function cookieDomains(host: string): string[] {
   return out
 }
 
-/** Remove every cookie and stored value PostHog keeps in this browser, and the games remembered for `second_game_opened`. */
+/**
+ * Remove every cookie and stored value PostHog keeps in this browser, the games remembered for `second_game_opened` and
+ * (round 23) the personas remembered for the engaged events.
+ */
 export const clearPostHogStorage = (): void => clearStorage(isPostHogName)
 
 /**
@@ -401,6 +532,29 @@ function clearStorage(isTheirs: (name: string) => boolean): void {
 }
 
 type PostHog = typeof import('posthog-js').default
+
+/** What PostHog hands `before_send`: the event about to be sent (only the parts used here). */
+export type OutgoingEvent = { event: string; properties: Record<string, unknown> }
+
+/**
+ * PostHog's `before_send`: the last look at each event before it is sent.
+ * - One $pageview per page. Choosing "parent" in the welcome pop-up changes the address from / to /parents without
+ *   showing another page, and PostHog would count that as a second view. A page that replaces the address is the same
+ *   page (dropped); a move to another page adds to the history and is still counted.
+ * - Round 23: every event from the Parents page (and /) or the Teachers page gets the page's `layout`, page views and
+ *   PostHog's own events included (an event that already carries one keeps it). It goes with each event and is never
+ *   kept as a super property, so it is absent on other pages. The page is the event's own `$pathname`.
+ */
+export function beforeSend<E extends OutgoingEvent>(event: E | null): E | null {
+  if (!event) return null
+  const props = event.properties
+  if (event.event === '$pageview' && props?.navigation_type === 'replaceState') return null
+  if (props && props.layout === undefined) {
+    const layout = layoutAt(typeof props.$pathname === 'string' ? props.$pathname : window.location.pathname)
+    if (layout) props.layout = layout
+  }
+  return event
+}
 // PostHog's library, once it has been started on this page. It cannot be unloaded, so a visitor who declines
 // after accepting gets it switched off (PH_OFF), and switched on again if they accept once more.
 let posthog: PostHog | null = null
@@ -441,10 +595,7 @@ function posthogSink(): Sink {
           disable_session_recording: true,
           // Before the first event, so the first $pageview already carries them.
           loaded: (instance) => instance.register(superProps(document.cookie)),
-          // One $pageview per page. Choosing "parent" in the welcome pop-up changes the address from / to /parents
-          // without showing another page, and PostHog would count that as a second view. A page that replaces
-          // the address is the same page; a move to another page adds to the history and is still counted.
-          before_send: (event) => (event?.event === '$pageview' && event.properties?.navigation_type === 'replaceState' ? null : event),
+          before_send: beforeSend,
         })
         posthog = ph
       } else {
@@ -470,7 +621,9 @@ function posthogSink(): Sink {
 /** The review mode: every event is written to the console with what it would carry. Nothing is sent anywhere. */
 function consoleSink(): Sink {
   let supers: Sent = superProps(document.cookie)
-  const log = (name: string, props: Sent, note = '') => console.log(`[analytics debug] ${name}${note}`, { ...supers, ...props })
+  // Round 23: with the page's `layout` on the Parents page (and /) and the Teachers page, as PostHog's `before_send` adds it.
+  const log = (name: string, props: Sent, note = '') =>
+    console.log(`[analytics debug] ${name}${note}`, { ...supers, ...clean({ layout: layoutAt(window.location.pathname) }), ...props })
   let lastPath: string | null = null
   const self: Sink = {
     keep: 'page',
@@ -508,6 +661,7 @@ export function stopAnalytics(): void {
   const wasOn = sink !== null
   sink = null
   gamesOpenedOnPage = null
+  engagedOnPage = []
   if (posthog) {
     if (wasOn) stoppedAt = window.location.pathname
     posthog.set_config(PH_OFF)

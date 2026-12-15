@@ -2,8 +2,9 @@
 //
 // Only lib/analytics.ts imports this file. Components keep calling `track()`; nothing else in the site knows about
 // Google or Meta. lib/analytics.ts starts these tags in `startAnalytics` (a visitor who accepted, on the production
-// domain, with no Global Privacy Control), stops them in `stopAnalytics`, hands them each `card_clicked`, and tells them
+// domain, with no Global Privacy Control), stops them in `stopAnalytics`, hands them each event, and tells them
 // when a page is shown. Before any of that, nothing here runs: no script, no request, no cookie.
+// They send on a game opened (`card_clicked`) and (round 23) the two "engaged" events; every other event stays in PostHog.
 //
 // The top half touches nothing in the browser and is unit-tested (lib/ads.test.mts).
 
@@ -60,8 +61,46 @@ export function gameOpenedCalls(card: Props, ids: AdIds): AdCall[] {
   return calls
 }
 
-/** From one site event to the calls it makes. Only `card_clicked` is sent to Google and Meta; everything else stays in PostHog. */
-export const adCalls = (name: string, props: Props, ids: AdIds): AdCall[] => (name === 'card_clicked' ? gameOpenedCalls(props, ids) : [])
+/**
+ * Round 23: a visitor engaged, once per persona per visit (lib/analytics.ts decides when). `posthog` is the site event,
+ * the others are the names the owner builds on, exactly these. `conversion` is the Studio field of its Google Ads
+ * conversion.
+ */
+export const ENGAGED = {
+  parent: { posthog: 'parent_engaged', meta: 'EngagedParent', google: 'engaged_parent', conversion: 'googleParentEngaged' },
+  teacher: { posthog: 'teacher_engaged', meta: 'EngagedTeacher', google: 'engaged_teacher', conversion: 'googleTeacherEngaged' },
+} as const
+
+/**
+ * An engaged event (`parent_engaged` or `teacher_engaged`, with the properties it was sent to PostHog with): the calls
+ * to Google and Meta. Each carries exactly `action`, `persona`, `layout` and `content_name`, as PostHog has them.
+ *
+ * Meta: `EngagedParent` / `EngagedTeacher` (custom). Google: `engaged_parent` / `engaged_teacher`, then the Google Ads
+ * conversion when its "send to" value is set in Studio. A platform whose tag ID is empty gets nothing.
+ */
+export function engagedCalls(persona: keyof typeof ENGAGED, event: Props, ids: AdIds): AdCall[] {
+  const names = ENGAGED[persona]
+  const props = present({ action: event.action, persona, layout: event.layout, content_name: event.content_name })
+  const calls: AdCall[] = []
+  if (ids.metaPixelId) calls.push({ platform: 'meta', args: ['trackCustom', names.meta, props] })
+  if (ids.googleTagId) {
+    calls.push({ platform: 'google', args: ['event', names.google, props] })
+    const sendTo = ids[names.conversion]
+    if (sendTo) calls.push({ platform: 'google', args: ['event', 'conversion', { send_to: sendTo, ...props }] })
+  }
+  return calls
+}
+
+/**
+ * From one site event to the calls it makes. A game opened (`card_clicked`) and (round 23) the two engaged events are
+ * sent to Google and Meta; everything else stays in PostHog.
+ */
+export function adCalls(name: string, props: Props, ids: AdIds): AdCall[] {
+  if (name === 'card_clicked') return gameOpenedCalls(props, ids)
+  if (name === ENGAGED.parent.posthog) return engagedCalls('parent', props, ids)
+  if (name === ENGAGED.teacher.posthog) return engagedCalls('teacher', props, ids)
+  return []
+}
 
 const CONSENT_KEYS = ['ad_storage', 'ad_user_data', 'ad_personalization', 'analytics_storage'] as const
 const consentAll = (v: 'granted' | 'denied') => Object.fromEntries(CONSENT_KEYS.map((k) => [k, v])) as Record<(typeof CONSENT_KEYS)[number], typeof v>
@@ -294,7 +333,7 @@ export function adsPageShown(): void {
   state.lastPath = path
 }
 
-/** A site event. Only a game opened (`card_clicked`) is sent on (see `adCalls`). */
+/** A site event. Only a game opened (`card_clicked`) and (round 23) the engaged events are sent on (see `adCalls`). */
 export function adsTrack(name: string, props: Props): void {
   if (!on || !state) return
   adCalls(name, props, state.ids).forEach(send)

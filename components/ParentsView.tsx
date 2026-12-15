@@ -3,16 +3,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BackToTop } from './BackToTop'
 import { BrandsPanel } from './BrandsPanel'
-import { ChallengeBanner } from './ChallengeBanner'
+import { ChallengeBanner, ChallengeCard, showChallenge } from './ChallengeBanner'
 import { ParentGameCard } from './GameBits'
 import { Header } from './Header'
 import { Highlight } from './Highlight'
 import { SaveButton } from './saved/SaveButton'
 import { SavedList } from './saved/SavedList'
 import { IdeaStrip } from './ideas/IdeaStrip'
+import { useMedia } from './useMedia'
 import type { IdeasForPage } from './ideas/load'
 import type { SavedListData } from './saved/load'
-import { track } from '@/lib/analytics'
+import { notePageLayout, track } from '@/lib/analytics'
 import { ABOVE_PHONE, SIDEBAR } from '@/lib/breakpoints'
 import {
   COLLAPSED_COUNT,
@@ -26,12 +27,21 @@ import {
   type FacetKey,
   type Selection,
 } from '@/lib/derive'
+import { challengeSlot, pageLayout } from '@/lib/page-layout'
 import type { AudienceGame, ParentsData } from '@/sanity/types'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export function ParentsView({ data, savedList, ideas }: { data: ParentsData; savedList?: SavedListData; ideas?: IdeasForPage }) {
   const { page } = data
+  // Round 23: "Page layout" in Studio. Classic (empty) is the page as before; games first moves the Challenge into the
+  // list. Events sent from this page carry it as `layout` (lib/analytics.ts), so it is noted before any of them.
+  const layout = pageLayout(page?.layout)
+  const gamesFirst = layout === 'gamesFirst'
+  notePageLayout('parents', layout)
+  // Games first: the Challenge card comes after the 6th game from 641px, after the 4th up to 640px (lib/page-layout.ts).
+  // The server renders it after the 6th; on a phone it moves up as the page hydrates, far below the first screen.
+  const wide = useMedia(ABOVE_PHONE, true)
   // Featured (for parents) first, then A to Z, with the parents overrides folded in (lib/derive.ts; the page's
   // structured data lists the games in this same order).
   const games = useMemo(() => parentsLibrary(data.games), [data.games])
@@ -177,6 +187,19 @@ export function ParentsView({ data, savedList, ideas }: { data: ParentsData; sav
     })),
   )
   const hasFilters = active.length > 0 || !!q
+
+  // The game cards, with the Challenge card (games first) at its place among the games shown: one copy, placed in the
+  // markup, so the Tab order and screen readers follow what is on screen. Not shown while a search text is entered.
+  const cards = results.map((g, i) => (
+    <ParentGameCard
+      key={g._id}
+      game={g}
+      where={{ audience: 'parents', surface: 'library', position: i + 1 }}
+      save={savedList ? <SaveButton game={g} where={{ audience: 'parents', surface: 'library' }} /> : undefined}
+    />
+  ))
+  const slot = gamesFirst && showChallenge(page?.challenge) ? challengeSlot(results.length, wide, !!q) : null
+  if (slot !== null && page?.challenge) cards.splice(slot, 0, <ChallengeCard key="challenge" data={page.challenge} audience="parents" />)
   const clearAll = () => {
     beforeChange()
     setSel({})
@@ -195,7 +218,7 @@ export function ParentsView({ data, savedList, ideas }: { data: ParentsData; sav
       </section>
 
       <div className="wrap challenge-stack" style={{ paddingTop: 'clamp(24px,3vw,32px)' }}>
-        <ChallengeBanner data={page?.challenge} audience="parents" />
+        {!gamesFirst && <ChallengeBanner data={page?.challenge} audience="parents" />}
         <BrandsPanel brands={data.brands} page="parents" />
       </div>
 
@@ -327,16 +350,7 @@ export function ParentsView({ data, savedList, ideas }: { data: ParentsData; sav
           </div>
 
           {results.length ? (
-            <div className="cards">
-              {results.map((g, i) => (
-                <ParentGameCard
-                  key={g._id}
-                  game={g}
-                  where={{ audience: 'parents', surface: 'library', position: i + 1 }}
-                  save={savedList ? <SaveButton game={g} where={{ audience: 'parents', surface: 'library' }} /> : undefined}
-                />
-              ))}
-            </div>
+            <div className="cards">{cards}</div>
           ) : (
             <div className="empty panel">
               <img src="/brand/mascot-parent.svg" alt="" width={72} style={{ transform: 'rotate(-8deg)' }} />

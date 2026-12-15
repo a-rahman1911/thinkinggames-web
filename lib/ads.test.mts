@@ -5,10 +5,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AD_ID_FIELDS, AD_ID_SHAPES, TEST_AD_IDS, adIds, hasAdTags, isAdIdValue, type AdIds } from './ad-ids.ts'
 import {
+  ENGAGED,
   GOOGLE_DENIED,
   GOOGLE_GRANTED,
   META_SCRIPT,
   adCalls,
+  engagedCalls,
   gameOpenedCalls,
   googleScript,
   googleStartCalls,
@@ -16,12 +18,14 @@ import {
   isNewPage,
   metaStartCalls,
 } from './ads.ts'
-import { cardClicked } from './analytics.ts'
+import { cardClicked, engagedEvent } from './analytics.ts'
 
 const ALL: Required<AdIds> = {
   googleTagId: 'GTM-M3DNQW3T',
   googleParentConversion: 'AW-18368889206/ParentLabel',
   googleTeacherConversion: 'AW-18368889206/Teacher_Label-1',
+  googleParentEngaged: 'AW-18368889206/EngagedParent1',
+  googleTeacherEngaged: 'AW-18368889206/Engaged_Teacher-2',
   metaPixelId: '1599321374478691',
 }
 const pbs = { _id: 'game-down-the-tubes', name: 'Down the Tubes', url: 'https://pbskids.org/games/down-the-tubes', site: null }
@@ -54,6 +58,30 @@ test('ID shapes: typing mistakes are caught', () => {
     ['metaPixelId', 'fbq-1599321374478691'],
   ]
   for (const [field, v] of wrong) assert.equal(isAdIdValue(field, v), false, `${field}: ${v}`)
+})
+
+test('round 23: the two engaged conversions have the shape of the game-opened ones ("send to": AW-, digits, /, label)', () => {
+  for (const field of ['googleParentEngaged', 'googleTeacherEngaged'] as const) {
+    assert.ok(AD_ID_FIELDS.includes(field), field)
+    assert.equal(String(AD_ID_SHAPES[field]), String(AD_ID_SHAPES.googleParentConversion))
+    for (const ok of ['AW-18368889206/AbC_d-9', 'AW-1/x', ' AW-18368889206/Label ', '', '   ', null, undefined]) assert.ok(isAdIdValue(field, ok), `${field} ${ok}`)
+    for (const bad of [
+      'AW-18368889206',
+      'AW-18368889206/',
+      'aw-18368889206/Label',
+      'AW-1836A/Label',
+      'GTM-M3DNQW3T',
+      '1599321374478691',
+      'AW-18368889206/Label with space',
+      'AW-18368889206/Label/more',
+      'send_to: AW-18368889206/Label',
+    ])
+      assert.equal(isAdIdValue(field, bad), false, `${field} ${bad}`)
+  }
+  // The site reads them like the others: trimmed, and a wrong one is off.
+  assert.deepEqual(adIds({ googleParentEngaged: ' AW-1/Parent ', googleTeacherEngaged: 'AW-1' }), { googleParentEngaged: 'AW-1/Parent' })
+  assert.equal(TEST_AD_IDS.googleParentEngaged, 'AW-000000000/TestParentEngaged')
+  assert.equal(TEST_AD_IDS.googleTeacherEngaged, 'AW-000000000/TestTeacherEngaged')
 })
 
 test('ID shapes: empty is allowed (it means off), and spaces around a value are ignored', () => {
@@ -169,6 +197,76 @@ test('adCalls: only card_clicked goes to Google and Meta; every other event stay
     'article_link_copied',
   ]
   for (const name of others) assert.deepEqual(adCalls(name, parentCard, ALL), [], name)
+})
+
+// ---- What an engaged event sends (round 23) ----
+
+const parentEngaged = engagedEvent('card_clicked', parentCard, 'games_first')!.props
+const teacherEngaged = engagedEvent('challenge_clicked', { band: 'Grades 3-5', persona: 'teacher', surface: 'moments' }, 'classic')!.props
+
+test('a parent engaged: EngagedParent to Meta; engaged_parent and the parent engaged conversion to Google', () => {
+  const p = { action: 'game_opened', persona: 'parent', layout: 'games_first', content_name: 'Down the Tubes' }
+  assert.deepEqual(adCalls('parent_engaged', parentEngaged, ALL), [
+    { platform: 'meta', args: ['trackCustom', 'EngagedParent', p] },
+    { platform: 'google', args: ['event', 'engaged_parent', p] },
+    { platform: 'google', args: ['event', 'conversion', { send_to: 'AW-18368889206/EngagedParent1', ...p }] },
+  ])
+})
+
+test('a teacher engaged: EngagedTeacher to Meta; engaged_teacher and the teacher engaged conversion to Google', () => {
+  const p = { action: 'challenge_clicked', persona: 'teacher', layout: 'classic', content_name: 'Grades 3-5' }
+  assert.deepEqual(adCalls('teacher_engaged', teacherEngaged, ALL), [
+    { platform: 'meta', args: ['trackCustom', 'EngagedTeacher', p] },
+    { platform: 'google', args: ['event', 'engaged_teacher', p] },
+    { platform: 'google', args: ['event', 'conversion', { send_to: 'AW-18368889206/Engaged_Teacher-2', ...p }] },
+  ])
+})
+
+test('engaged without the Studio values: the Google tag event is sent with no conversion; the game-opened conversions are never used', () => {
+  const ids = { ...ALL, googleParentEngaged: undefined, googleTeacherEngaged: undefined }
+  for (const [name, props] of [
+    ['parent_engaged', parentEngaged],
+    ['teacher_engaged', teacherEngaged],
+  ] as const) {
+    const calls = adCalls(name, props, ids)
+    assert.deepEqual(
+      calls.map((c) => [c.platform, c.args[0], c.args[1]]),
+      [
+        ['meta', 'trackCustom', name === 'parent_engaged' ? 'EngagedParent' : 'EngagedTeacher'],
+        ['google', 'event', name === 'parent_engaged' ? 'engaged_parent' : 'engaged_teacher'],
+      ],
+    )
+    assert.ok(!JSON.stringify(calls).includes('send_to'), name)
+  }
+  // The other persona's conversion is not used either.
+  const onlyTeacher = adCalls('parent_engaged', parentEngaged, { ...ALL, googleParentEngaged: undefined })
+  assert.ok(!JSON.stringify(onlyTeacher).includes(ALL.googleTeacherEngaged))
+})
+
+test('engaged: only action, persona, layout and content_name (and send_to on the conversion); empty ones left out', () => {
+  const extra = { ...parentEngaged, game_id: 'game-x', external_url: 'https://example.com', surface: 'library', position: 3 }
+  for (const c of adCalls('parent_engaged', extra, ALL)) {
+    const props = c.args[c.args.length - 1] as Record<string, unknown>
+    const keys = Object.keys(props).filter((k) => k !== 'send_to').sort()
+    assert.deepEqual(keys, ['action', 'content_name', 'layout', 'persona'])
+  }
+  const bare = adCalls('teacher_engaged', { action: 'brand_clicked', persona: 'teacher', content_name: '' }, ALL)
+  assert.deepEqual(bare[0].args, ['trackCustom', 'EngagedTeacher', { action: 'brand_clicked', persona: 'teacher' }])
+})
+
+test('engaged: the persona is the event\'s; an empty tag ID gets nothing on that platform', () => {
+  // The name says the persona: a stray persona property does not change it.
+  assert.equal((engagedCalls('teacher', { ...parentEngaged }, ALL)[0].args[2] as { persona: string }).persona, 'teacher')
+  assert.deepEqual(
+    adCalls('parent_engaged', parentEngaged, { ...ALL, metaPixelId: undefined }).map((c) => c.platform),
+    ['google', 'google'],
+  )
+  assert.deepEqual(
+    adCalls('teacher_engaged', teacherEngaged, { ...ALL, googleTagId: undefined }).map((c) => c.platform),
+    ['meta'],
+  )
+  assert.deepEqual(adCalls('parent_engaged', parentEngaged, {}), [])
+  assert.deepEqual(Object.values(ENGAGED).map((e) => e.posthog), ['parent_engaged', 'teacher_engaged'])
 })
 
 // ---- Loading ----

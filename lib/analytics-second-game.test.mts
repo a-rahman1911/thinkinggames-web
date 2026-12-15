@@ -55,20 +55,25 @@ Object.assign(globalThis, { window: win, document: doc })
 // Imported after the stand-ins are in place.
 const { GAMES_OPENED_KEY, cardClicked, clearPostHogStorage, startAnalytics, stopAnalytics, trackGameOpened, track } = await import('./analytics.ts')
 
-/** What the console sink wrote: event name and properties, `$pageview` and the start line left out. */
+/**
+ * What the console sink wrote: event name and properties, `$pageview` and the start line left out. Also the engaged
+ * events of round 23, which these games send too: they are checked in lib/analytics-engaged.test.mts.
+ */
 let logged: { name: string; props: Record<string, unknown> }[] = []
 const realLog = console.log
+const LEFT_OUT = new Set(['started.', '$pageview', 'parent_engaged', 'teacher_engaged'])
 beforeEach(() => {
   logged = []
   console.log = (line: string, props?: Record<string, unknown>) => {
     const m = /^\[analytics debug\] (\S+)/.exec(line)
-    if (m && m[1] !== 'started.' && m[1] !== '$pageview') logged.push({ name: m[1], props: props || {} })
+    if (m && !LEFT_OUT.has(m[1])) logged.push({ name: m[1], props: props || {} })
   }
 })
 afterEach(() => {
   console.log = realLog
   stopAnalytics()
   jar.clear()
+  // Round 23: the engaged events keep the visit's personas in sessionStorage; Decline (stopAnalytics) removes them.
 })
 
 type Game = { _id: string; name: string; url: string; site: string | null }
@@ -106,9 +111,10 @@ test('review mode: A, A again, B, C. card_clicked each time, second_game_opened 
   open(games.c, { audience: 'teachers', surface: 'moment', moment: 'Morning warm-up', position: 3 })
   open(games.a, { audience: 'teachers', surface: 'moment', moment: 'Morning warm-up', position: 1 })
   assert.deepEqual(names().slice(4), ['card_clicked', 'card_clicked'])
-  // The review mode remembers for the page only: nothing in localStorage, sessionStorage or cookies.
+  // The review mode remembers the games for the page only: nothing in localStorage or cookies. (sessionStorage holds
+  // only the engaged events' personas, round 23.)
   assert.deepEqual(win.localStorage.keys(), [])
-  assert.deepEqual(win.sessionStorage.keys(), [])
+  assert.deepEqual(win.sessionStorage.keys(), ['tg_engaged'])
   assert.equal(doc.cookie, '')
 })
 
