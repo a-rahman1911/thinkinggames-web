@@ -46,46 +46,37 @@ h1,h2,h3,p{margin:0}
 .challenge-age{text-decoration:none;background:var(--accent);color:var(--ink);font-size:16px;font-weight:700;padding:14px 20px;border-radius:999px}
 .challenge-age:hover{background:#fff;color:var(--ink)}
 
-/* Brands we support, 16px under the Challenge banner: a carousel of logo chips, five visible at a time (about
-   two and a half on phones). It scrolls sideways with no scroll bar and snaps to a chip; the two arrows in the
-   title row move it by one screenful. A wide wordmark is limited by the chip's width, a square or tall logo by
-   the 44px height. */
+/* Brands we support, under the headline (16px under the Challenge banner in the classic layout): logos on the
+   page's own background, no boxes. From 761px every logo shows at once, five to a row, each centred in its fifth.
+   Up to 760px it is one row that scrolls sideways with no scroll bar, with two arrows beside the label; the row
+   fades out on the right while there are more logos that way (a logo snaps to the left edge, so that side is whole). Each logo's size comes from components/BrandsPanel.tsx (--w, about the
+   same area for every logo); phones draw them at --brand-scale. */
 .challenge-stack{display:flex;flex-direction:column;gap:16px}
-.brands{display:flex;flex-direction:column;gap:10px;min-width:0}
+.brands{display:flex;flex-direction:column;gap:6px;min-width:0;--brand-scale:1}
 .brands-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.brands-label{margin:0;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
-.brands-arrows{display:flex;gap:8px}
-.brands-arrow{width:44px;height:44px;padding:0;border-radius:999px;border:2px solid var(--ink);background:#fff;font-size:18px;font-weight:700;line-height:1;cursor:pointer}
-.brands-arrow:hover{background:var(--ink);color:#fff}
-.brands-arrow:disabled{opacity:.35;cursor:default;background:#fff;color:var(--ink)}
-.brands-grid{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 32px) / 5);gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
-.brands-grid::-webkit-scrollbar{display:none}
-@media (max-width:760px){.brands-grid{grid-auto-columns:calc((100% - 16px) / 2.4)}}
-.brand{scroll-snap-align:start;display:flex;align-items:center;justify-content:center;height:76px;min-height:0;padding:12px 22px;border-radius:14px;background:#fff;border:1px solid var(--line);color:var(--ink);font-size:15px;font-weight:800;white-space:nowrap;text-decoration:none;transition:border-color .15s}
-.brand:hover{border-color:var(--ink);color:var(--ink)}
-/* The track clips what is outside it, so the focus ring is drawn inside the chip */
-.brand:focus-visible{outline-offset:-3px}
-/* A name standing in for a missing logo is cut with an ellipsis when the chip is narrower than it */
+.brands-label{margin:0;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.brands-arrows{display:none;gap:8px}
+.brands-arrow{width:44px;height:44px;padding:0;border-radius:999px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-size:18px;font-weight:700;line-height:1;cursor:pointer}
+@media (hover:hover){.brands-arrow:hover{background:var(--ink);color:#fff}}
+.brands-arrow:disabled{opacity:.3;cursor:default;background:#fff;color:var(--ink)}
+.brands-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 16px;align-items:center;justify-items:center}
+.brands-list li{min-width:0;max-width:100%}
+/* 48px tall whatever the logo, so every one is a full-size target for a finger */
+.brand{display:flex;align-items:center;justify-content:center;min-height:48px;padding:4px 6px;border-radius:10px;color:var(--ink);font-size:15px;font-weight:800;white-space:nowrap;text-decoration:none;transition:opacity .15s}
+.brand:hover{opacity:.65;color:var(--ink)}
 .brand-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.brand img{display:block;height:auto;width:auto;max-width:100%;max-height:44px;min-width:0;object-fit:contain;mix-blend-mode:multiply}
-/* Round 23b: with the page layout "Games first" the strip sits in a navy box (BrandsPanel tone="navy"); the classic
-   layout doesn't use these rules. The tiles stay white, so the logos keep mix-blend-mode:multiply. The track sits
-   inside the box's padding, so a row that scrolls is clipped at the box's inner edge. */
-.brands--navy{background:var(--ink);border-radius:20px;padding:var(--navy-pad-top) var(--navy-pad-x) var(--navy-pad-bottom)}
-/* The box's padding, and the least space left above and below it. The box separates itself, so the pages shrink the
-   space around it by its own top and bottom padding (aroundNavy() in components/BrandsPanel.tsx), but never below
-   --navy-gap-min. At 12px (the owner's choice) the floor applies at every width, so the space above and below the box
-   is 12px (14px below it on Teachers up to 640px), and the games start 6 to 22px lower than without the box. */
-:root{--navy-pad-top:22px;--navy-pad-x:24px;--navy-pad-bottom:24px;--navy-gap-min:12px}
-@media (max-width:640px){:root{--navy-pad-top:18px;--navy-pad-x:16px;--navy-pad-bottom:18px}}
-.brands--navy .brands-label{color:var(--orange)}
-.brands--navy .brands-arrow{border-color:#fff;background:transparent;color:#fff}
-.brands--navy .brands-arrow:hover{background:#fff;color:var(--ink)}
-.brands--navy .brands-arrow:disabled{opacity:.4;background:transparent;color:#fff}
-/* No visible border. On hover 2px of orange (the 1px border and 1px of inset shadow inside it), so the tile keeps its
-   size and nothing shifts */
-.brands--navy .brand{border-color:#fff;transition:border-color .15s,box-shadow .15s}
-.brands--navy .brand:hover{border-color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange)}
+.brand img{display:block;width:calc(var(--w,160) * var(--brand-scale) * 1px);height:auto;max-width:100%;max-height:40px;object-fit:contain;mix-blend-mode:multiply}
+@media (max-width:760px){
+  .brands{--brand-scale:.9}
+  .brands-arrows{display:flex}
+  .brands-list{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;--fade-after:#000;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),var(--fade-after));mask-image:linear-gradient(to right,#000 calc(100% - 40px),var(--fade-after))}
+  .brands-list::-webkit-scrollbar{display:none}
+  .brands-list--more-after{--fade-after:transparent}
+  .brands-list li{flex:none;max-width:none;scroll-snap-align:start}
+  .brand{min-height:52px;padding:4px 0}
+  /* The row clips what is outside it, so the focus ring is drawn inside */
+  .brand:focus-visible{outline-offset:-2px}
+}
 
 /* Shared */
 .tag{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--soft)}

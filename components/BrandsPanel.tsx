@@ -1,35 +1,38 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { track } from '@/lib/analytics'
 import type { Audience } from '@/lib/audience'
 import { urlFor } from '@/sanity/client'
 import type { Brand } from '@/sanity/types'
 
 /**
- * Games first (round 23b): the space above or below the navy box, given `space`, the page's space there without it.
- * The box separates itself, so the space shrinks by the box's own top or bottom padding, never below --navy-gap-min
- * (app/globals.css). The games then start where they did before the box.
+ * How big a logo is drawn, in CSS pixels at full size. Every logo gets about the same area (AREA), so a long
+ * wordmark and a square badge carry the same weight: the wordmark comes out wide and low, the badge narrow and tall.
+ * The height stays between MIN_H and MAX_H. Phones draw them smaller (--brand-scale in app/globals.css).
  */
-export const aroundNavy = (space: string, side: 'top' | 'bottom') =>
-  `max(var(--navy-gap-min), calc(${space} - var(--navy-pad-${side})))`
+const AREA = 3600
+const MIN_H = 18
+const MAX_H = 40
 
-/** The box a logo is fitted into, in CSS pixels. The chip's CSS caps the height at BOX.h and the width at the chip. */
-const BOX = { w: 180, h: 44 }
+/** The largest picture ever asked for, at 1x: the widest wordmark by the tallest badge. */
+const BOX = { w: 200, h: MAX_H }
 
 const hasAsset = (logo: Brand['logo']): logo is NonNullable<Brand['logo']> => !!(logo as { asset?: unknown } | null | undefined)?.asset
 
 /**
- * The logo's size fitted into BOX, from the pixel size in its Sanity asset id (image-<hash>-<w>x<h>-<ext>),
- * so its space is reserved before it loads.
+ * The logo's drawn size, from the pixel size in its Sanity asset id (image-<hash>-<w>x<h>-<ext>), so its space is
+ * reserved before it loads. Null when the id has no size: the logo is then drawn MAX_H tall at most.
  */
 function logoSize(logo: NonNullable<Brand['logo']>) {
   const ref = (logo as { asset?: { _ref?: string } }).asset?._ref
   const m = ref?.match(/-(\d+)x(\d+)-/)
-  if (!m) return {}
-  const [w, h] = [Number(m[1]), Number(m[2])]
-  const scale = Math.min(BOX.w / w, BOX.h / h, 1)
-  return { width: Math.round(w * scale), height: Math.round(h * scale) }
+  if (!m) return null
+  const ratio = Number(m[1]) / Number(m[2])
+  if (!(ratio > 0)) return null
+  const height = Math.min(MAX_H, Math.max(MIN_H, Math.sqrt(AREA / ratio)))
+  const width = Math.min(BOX.w, height * ratio)
+  return { width: Math.round(width), height: Math.round(width / ratio) }
 }
 
 /**
@@ -45,55 +48,50 @@ const logoUrl = (logo: NonNullable<Brand['logo']>) =>
     .url()
 
 /**
- * "Brands we support", under the Challenge banner: a carousel of logo chips, five visible at a time (about two
- * and a half on phones). It moves only when the visitor moves it: the two arrows (one screenful each), a swipe,
- * or tabbing to a chip. A brand without a logo shows its name as text. Hidden when the page has no brands.
+ * "Brands we support": the brands' logos in a quiet strip on the page's own background. A brand without a logo
+ * shows its name as text. Hidden when the page has no brands.
  *
- * `tone="navy"` (round 23b, with the page layout "Games first") draws the strip in a navy box: the look only
- * (`.brands--navy` in app/globals.css). Without it the markup is exactly as before.
+ * From 761px every logo shows at once, five to a row, and nothing scrolls. Up to 760px it is one row that moves
+ * sideways: by a swipe, by tabbing to a logo, or by the two arrows beside the label (most of a screenful each,
+ * disabled at the ends). The row fades out on the right while more logos are that way. The arrows are in the server's HTML, so
+ * nothing shifts when the script starts; CSS hides them from 761px, and they are left out when every logo fits.
  */
-export function BrandsPanel({ brands, page, tone }: { brands?: Brand[] | null; page: Audience; tone?: 'navy' }) {
-  const trackRef = useRef<HTMLDivElement>(null)
-  // More than five brands never fit, at any width, so the arrows are in the server-rendered HTML then.
-  // With five or fewer they appear after measuring, only if the track really scrolls (it does on phones).
-  const [scrolls, setScrolls] = useState((brands?.length || 0) > 5)
+export function BrandsPanel({ brands, page }: { brands?: Brand[] | null; page: Audience }) {
+  const listRef = useRef<HTMLUListElement>(null)
+  const [scrolls, setScrolls] = useState(true)
   const [atStart, setAtStart] = useState(true)
   const [atEnd, setAtEnd] = useState(false)
 
   useEffect(() => {
-    const track = trackRef.current
-    if (!track) return
+    const list = listRef.current
+    if (!list) return
     const measure = () => {
-      const max = track.scrollWidth - track.clientWidth
+      const max = list.scrollWidth - list.clientWidth
       setScrolls(max > 1)
-      setAtStart(track.scrollLeft <= 1)
-      setAtEnd(track.scrollLeft >= max - 1)
+      setAtStart(list.scrollLeft <= 1)
+      setAtEnd(list.scrollLeft >= max - 1)
     }
     measure()
-    track.addEventListener('scroll', measure, { passive: true })
+    list.addEventListener('scroll', measure, { passive: true })
     const ro = new ResizeObserver(measure)
-    ro.observe(track)
+    ro.observe(list)
     return () => {
-      track.removeEventListener('scroll', measure)
+      list.removeEventListener('scroll', measure)
       ro.disconnect()
     }
   }, [brands?.length])
 
   if (!brands?.length) return null
 
-  /** One screenful: as many whole chips as are fully visible (five, or two on phones). */
   const move = (dir: 1 | -1) => {
-    const track = trackRef.current
-    const chip = track?.firstElementChild as HTMLElement | null
-    if (!track || !chip) return
-    const gap = parseFloat(getComputedStyle(track).columnGap) || 0
-    const step = chip.offsetWidth + gap
-    const count = Math.max(1, Math.floor((track.clientWidth + gap + 1) / step))
-    track.scrollBy({ left: dir * count * step, behavior: 'smooth' })
+    const list = listRef.current
+    if (list) list.scrollBy({ left: dir * list.clientWidth * 0.8, behavior: 'smooth' })
   }
 
+  const fade = scrolls && !atEnd ? ' brands-list--more-after' : ''
+
   return (
-    <section className={tone === 'navy' ? 'brands brands--navy' : 'brands'} aria-labelledby="brands-label">
+    <section className="brands" aria-labelledby="brands-label">
       <div className="brands-head">
         <h2 id="brands-label" className="brands-label">
           Brands we support
@@ -109,25 +107,35 @@ export function BrandsPanel({ brands, page, tone }: { brands?: Brand[] | null; p
           </div>
         )}
       </div>
-      <div ref={trackRef} className="brands-grid">
-        {brands.map((b) => (
-          <a
-            key={b._id}
-            className="brand"
-            href={b.url}
-            target="_blank"
-            rel="noopener"
-            aria-label={`${b.name} (opens in new tab)`}
-            onClick={() => track('brand_clicked', { brand: b.name, external_url: b.url, page })}
-          >
-            {hasAsset(b.logo) ? (
-              <img src={logoUrl(b.logo)} alt={b.name} {...logoSize(b.logo)} loading="lazy" />
-            ) : (
-              <span className="brand-name">{b.name}</span>
-            )}
-          </a>
-        ))}
-      </div>
+      <ul ref={listRef} className={`brands-list${fade}`}>
+        {brands.map((b) => {
+          const size = hasAsset(b.logo) ? logoSize(b.logo) : null
+          return (
+            <li key={b._id}>
+              <a
+                className="brand"
+                href={b.url}
+                target="_blank"
+                rel="noopener"
+                aria-label={`${b.name} (opens in new tab)`}
+                onClick={() => track('brand_clicked', { brand: b.name, external_url: b.url, page })}
+              >
+                {hasAsset(b.logo) ? (
+                  <img
+                    src={logoUrl(b.logo)}
+                    alt={b.name}
+                    {...(size || {})}
+                    style={size ? ({ '--w': size.width } as CSSProperties) : undefined}
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="brand-name">{b.name}</span>
+                )}
+              </a>
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }
