@@ -37,8 +37,8 @@ Open http://localhost:3000 and http://localhost:3000/studio. The first time you 
 |---|---|
 | Site settings | Footer mission text and links (all pages) |
 | Welcome pop-up | The small label above the headline, headline, highlight word, intro, the two choices, the note, and the on/off switch |
-| Teachers page | Headline, search placeholder, Challenge banner, which moment opens first; SEO (title, description, share picture). The headline and highlight are also drawn on the Teachers share picture |
-| Parents page | Headline, Challenge banner, empty-results message; SEO (title, description, share picture). The headline and highlight are also drawn on the Parents share picture (used by `/` too) |
+| Teachers page | Headline, search placeholder, **Page layout** (classic: the Challenge band above the games; games first: the brands strip right under the headline and the Challenge as the last row after the moments; empty = classic), Challenge banner, which moment opens first; SEO (title, description, share picture). The headline and highlight are also drawn on the Teachers share picture |
+| Parents page | Headline, **Page layout** (classic: the Challenge band above the games; games first: the brands strip right under the headline and the Challenge as one card in the grid, after the 6th game from 641px and after the 4th on phones, not shown during a search; empty = classic), Challenge banner, empty-results message; SEO (title, description, share picture). The headline and highlight are also drawn on the Parents share picture (used by `/` too) |
 | Games | Three tabs. **Shared**: name, subtitle, URL, site name (optional: the card says "On PBS KIDS" above the game's name; left empty, the name is worked out from the URL in `lib/site.ts`), image, icon, and the facts (age range, minutes, players, cost, offline, no reading, platforms, skills, feels like), plus a `hidden` switch that takes the game off both pages. **Teachers**: "On Teachers page", grades (set by hand), and optional overrides. **Parents**: "On Parents page", "When", and the same overrides. An override (URL, subtitle, image, icon, minutes, skills, feels like, badges, featured) replaces the shared value on that page only; blank = use the shared value |
 | Teacher moments | The accordion sections; `order` sets their position. Each moment has a **games** list: which games show under it and in what order. Drag to reorder in Studio. Only games that are on the Teachers page can be added |
 | Skills | The skills line on cards, and the Parents "Thinking skill" filter. 1 to 3 per game |
@@ -62,14 +62,14 @@ Games carry **facts only**. Everything shown is derived from them in `lib/derive
 
 ## Analytics events
 
-PostHog, behind the cookie banner (round 14): nothing is captured until the visitor accepts, only on `thinkinggames.com`, and only while "Turn on tracking" is switched on in Studio (Tracking and cookie banner). With "Ask with a cookie banner first" switched off (round 22, below), it starts for every visitor who has not declined instead. Since round 22 the browser sends PostHog's requests to the site's own `/relay`, which passes them on to PostHog. Every event goes through `track()` in `lib/analytics.ts`; no component imports PostHog. Every event also carries `site_version` (`next`) and, once the visitor has chosen, `persona`. A property with no value is left out. `?analytics=debug` on any other host (a Vercel preview, localhost) writes the events to the browser console instead of sending them.
+PostHog, behind the cookie banner (round 14): nothing is captured until the visitor accepts, only on `thinkinggames.com`, and only while "Turn on tracking" is switched on in Studio (Tracking and cookie banner). With "Ask with a cookie banner first" switched off (round 22, below), it starts for every visitor who has not declined instead. Since round 22 the browser sends PostHog's requests to the site's own `/relay`, which passes them on to PostHog. Every event goes through `track()` in `lib/analytics.ts`; no component imports PostHog. Every event also carries `site_version` (`next`) and, once the visitor has chosen, `persona`. Every event sent from the Parents page (`/parents` and `/`) or the Teachers page also carries `layout` (`classic` or `games_first`, round 23); events from other pages don't. A property with no value is left out. `?analytics=debug` on any other host (a Vercel preview, localhost) writes the events to the browser console instead of sending them.
 
 | Event | When | Properties |
 |---|---|---|
 | `card_clicked` | A game's outbound button, anywhere | `program`, `game`, `game_id`, `persona`, `external_url`, `surface` (`library`, `moment`, `search`, `saved_list`, `article`), `moment`, `article`, `position` |
 | `second_game_opened` | Right after the `card_clicked` of the second **different** game (`game_id`) this browser opens, anywhere on the site, across pages and visits. Once per browser, never again (round 20; a PostHog survey triggers on it) | `game`, `game_id`, `program`, `persona`, `surface` (the second game's, as `card_clicked` built them) |
 | `persona_selected` | A choice in the welcome pop-up, or a click on a header pill | `persona`, `method` (`popup`, `header`) |
-| `challenge_clicked` | A Thinking Challenge button | `band`, `persona`, `external_url` |
+| `challenge_clicked` | A Thinking Challenge button | `band`, `persona`, `external_url`, `surface` (`band`: the classic band; `list`: the card in the Parents grid; `moments`: the row after the Teachers moments) |
 | `welcome_popup_shown` | The pop-up is open and tracking is on; once per page load | |
 | `welcome_popup_dismissed` | Closed without a choice | `method` (`close`, `escape`, `backdrop`) |
 | `filter_applied` | A filter option ticked or unticked, either page | `page`, `group`, `value`, `selected`, `results_count` |
@@ -81,8 +81,11 @@ PostHog, behind the cookie banner (round 14): nothing is captured until the visi
 | `saved_list_shared_opened` | A page opened with `?list=` shows the shared view | `count` |
 | `brand_clicked` | A brand in "Brands we support" | `brand`, `external_url`, `page` |
 | `article_link_copied` | "Copy link" on an article | `article` |
+| `parent_engaged`, `teacher_engaged` | Right after the first `card_clicked`, `game_saved`, `brand_clicked` or `challenge_clicked` of a visit on the Parents page (`/parents`, `/`) or the Teachers page. Once per persona per visit (round 23) | `action` (`game_opened`, `game_saved`, `brand_clicked`, `challenge_clicked`), `persona`, `layout`, `content_name` (the game, the brand, or the Challenge button's band) |
 
-`card_clicked`, `second_game_opened`, `challenge_clicked` and `brand_clicked` use the beacon transport.
+`card_clicked`, `second_game_opened`, `challenge_clicked`, `brand_clicked`, `parent_engaged` and `teacher_engaged` use the beacon transport.
+
+**The engaged events and what the browser remembers** (round 23). A visit is a browser tab: the browser keeps `tg_engaged` in sessionStorage (the personas already sent, `["parent"]`, `["teacher"]` or both), so a reload doesn't send it again and a new tab does. The persona is the action's own (a game saved on Teachers is `teacher`), or for a brand the page it is on. Like `tg_games_opened`, it is written only once tracking is allowed, and Decline or Global Privacy Control removes it. The rules are `engagedEvent()` and `engagedOnce()` in `lib/analytics.ts`, with tests.
 
 **`second_game_opened` and what the browser remembers.** To know which game is the second, the browser keeps `tg_games_opened` in localStorage (the first game's id, then only that the event was sent). It is written only after the visitor accepts, so games opened before accepting do not count. Declining (or Global Privacy Control) removes it with PostHog's own values (`clearTrackingStorage`), and a visitor who accepts again starts from zero. In the review mode it is kept for the page only. The rule is `secondGame()` in `lib/analytics.ts`, with tests.
 
@@ -90,13 +93,15 @@ PostHog, behind the cookie banner (round 14): nothing is captured until the visi
 
 They are loaded only for a visitor who accepted cookies, only on `thinkinggames.com`, and only while "Turn on tracking" is switched on: the same gate as PostHog, with no switch of their own. (With "Ask with a cookie banner first" switched off, round 22, that gate opens for every visitor who has not declined.) Before a choice, after Decline, with Global Privacy Control, on Vercel previews and on localhost there is no Google or Meta script, request, cookie or stored value. The code that knows about them is `lib/ads.ts`, which only `lib/analytics.ts` imports; components keep calling `track()`. Details and checks: `docs/STATUS.md`, round 21.
 
-**The four fields.** Studio → Tracking and cookie banner → **Advertising tags**. A value of the wrong shape is refused there. An empty field means that tag or conversion is off.
+**The six fields.** Studio → Tracking and cookie banner → **Advertising tags**. A value of the wrong shape is refused there. An empty field means that tag or conversion is off.
 
 | Field | Shape | What it does |
 |---|---|---|
 | Google tag ID | `GTM-…`, `GT-…`, `AW-…` or `G-…` | Loads the Google tag (`GTM-M3DNQW3T` is the container Google Ads gave) |
 | Google Ads conversion: a parent opens a game | `AW-…/…` (the conversion action's "send to") | Sent with each game opened as a parent |
 | Google Ads conversion: a teacher opens a game | `AW-…/…` | Sent with each game opened as a teacher |
+| Google Ads conversion: parent engaged (send to) | `AW-…/…` | Sent with `engaged_parent` (round 23) |
+| Google Ads conversion: teacher engaged (send to) | `AW-…/…` | Sent with `engaged_teacher` (round 23) |
 | Meta Pixel ID | digits | Loads the Pixel |
 
 **What is sent, and when.**
@@ -110,6 +115,14 @@ They are loaded only for a visitor who accepted cookies, only on `thinkinggames.
   | teacher | `ViewContent`, then `GameOpenedTeacher` | `game_opened_teacher`, plus the teacher conversion if set |
 
   Every call carries `content_name` (the game), `content_category` (the site name) and `persona`. There is no value and no currency. The mapping is `gameOpenedCalls()` in `lib/ads.ts`, with tests.
+- **An engaged visitor (`parent_engaged`, `teacher_engaged`, round 23):**
+
+  | Persona | Meta | Google |
+  |---|---|---|
+  | parent | `trackCustom('EngagedParent')` | `engaged_parent`, plus a `conversion` to the "parent engaged" send to if set |
+  | teacher | `trackCustom('EngagedTeacher')` | `engaged_teacher`, plus the "teacher engaged" conversion if set |
+
+  Every call carries `action`, `persona`, `layout` and `content_name`. With the conversion field empty, the Google event is still sent, with no conversion. The mapping is `engagedCalls()` in `lib/ads.ts`, with tests.
 - **Nothing else.** No other event goes to Google or Meta, and there is no advanced matching. The site has no Conversions API code (but see the gateway note in STATUS).
 - **Decline after Accept stops both at once.** Google gets consent updated to denied, and Meta gets `fbq('consent','revoke')`. Their cookies (`_fbp`, `_fbc`, `_fbleid`, `_gcl_…`, `_ga…`) and stored values (`_gcl_ls`, `lastExternalReferrer`, `lastExternalReferrerTime`, `multiFbc`) are removed with PostHog's. Accepting again switches both back on without a reload.
 - **Review mode.** `?analytics=debug` on a preview or localhost writes every call to the console as `[google] …` or `[meta] …`, with test IDs, and loads neither script.
@@ -118,7 +131,7 @@ They are loaded only for a visitor who accepted cookies, only on `thinkinggames.
 
 **Adding a conversion later.**
 1. In Google Ads, create the conversion action: Goals → Conversions → New conversion action → Website → set it up with code / event snippet.
-2. Copy its `send_to` value (`AW-18368889206/…`) into the parent or teacher field in Studio, and publish. No deploy is needed.
+2. Copy its `send_to` value (`AW-18368889206/…`) into the matching field in Studio (a game opened or engaged; parent or teacher), and publish. No deploy is needed.
 3. A conversion on another action needs code: a case in `adCalls()` in `lib/ads.ts`, a field in `lib/ad-ids.ts` and `sanity/schemas.ts`, and a test.
 
 **Setting the IDs** (once, after round 21 is deployed):
@@ -242,7 +255,8 @@ node --env-file-if-exists=.env.local scripts/migrate-audience.mts
 - `lib/breakpoints.ts`: the widths the stylesheet and the scripts share (640px phones, 860px the filters panel); `lib/breakpoints.test.mts` fails if `app/globals.css` uses others
 - `components/BackToTop.tsx`: the back-to-top button on Teachers and Parents (when it shows is CSS, in `app/globals.css`)
 - `components/TopLink.tsx`: the link to the top of the page behind the footer logo and the back-to-top button
-- `components/ChallengeBanner.tsx`: shared banner with "Copy link"
+- `components/ChallengeBanner.tsx`: the Thinking Challenge in its three looks: the classic band, the card in the Parents grid and the row after the Teachers moments (round 23), all sending `challenge_clicked` with their `surface`
+- `lib/page-layout.ts`: the Page layout field's values, which page an address is (`pageAudience`), and where the Challenge card goes in the Parents grid (`challengeSlot`; unit tests); `components/useMedia.ts`: a media-query hook (on the server it answers as from 641px)
 - `sanity/schemas.ts`: the CMS content model
 - `lib/derive.ts`: resolve per audience, then facts → filters, badges, sort order, which options a collapsed filter group shows (unit tests: `npm test`)
 - `scripts/import-games.mts`: spreadsheet import
@@ -252,7 +266,7 @@ node --env-file-if-exists=.env.local scripts/migrate-audience.mts
 - `lib/seo.ts`: the search-and-share rules: title, description, the share pictures' sizes, colours and line breaking (unit tests); `lib/metadata.ts` turns them into each page's metadata
 - `lib/share-picture.tsx` and `app/og/[name]/route.tsx`: the three share pictures, `/og/teachers.png`, `/og/parents.png`, `/og/site.png`, drawn with `next/og` from the Inter files in `assets/fonts/` and the SVGs in `public/brand/`
 - `lib/analytics.ts`: consent, `track()`, what each event carries, and the `second_game_opened` rule (unit tests); `components/consent/`: the cookie banner and "Cookie settings"; `components/GameLink.tsx`: the game button that sends `card_clicked` and `second_game_opened`
-- `lib/ads.ts`: the Google tag and the Meta Pixel (loading, consent, pages, what a game opened sends; unit tests and a stand-in browser test); `lib/ad-ids.ts`: the four Studio fields and their shapes; `scripts/ads/write.mts`: the one-time write of the two IDs (dry run by default)
+- `lib/ads.ts`: the Google tag and the Meta Pixel (loading, consent, pages, what a game opened sends; unit tests and a stand-in browser test); `lib/ad-ids.ts`: the six Studio fields and their shapes; `scripts/ads/write.mts`: the one-time write of the two IDs (dry run by default)
 - `lib/banner-tally.ts` and `app/api/banner/route.ts`: the cookie banner's anonymous tally (round 22; unit tests); `lib/relay.ts` and `middleware.ts`: the PostHog relay at `/relay`, which passes on no cookies (unit tests)
 - `lib/structured-data.ts` and `components/seo/JsonLd.tsx`: the JSON-LD (WebSite and Organization on every page, the games as an ItemList on Teachers and Parents; unit tests)
 

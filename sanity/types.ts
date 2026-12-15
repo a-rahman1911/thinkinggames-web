@@ -45,10 +45,13 @@ export type TeachersPage =
       momentsHeading?: string
       momentsSub?: string
       defaultOpen?: number
+      /** Round 23: "Page layout". `classic` (or empty) or `gamesFirst`; lib/page-layout.ts reads it. */
+      layout?: string
     })
   | null
 
-export type ParentsPage = (Hero & { challenge?: Challenge; searchPlaceholder?: string; emptyText?: string }) | null
+/** `layout` (round 23): "Page layout", `classic` (or empty) or `gamesFirst`; lib/page-layout.ts reads it. */
+export type ParentsPage = (Hero & { challenge?: Challenge; searchPlaceholder?: string; emptyText?: string; layout?: string }) | null
 
 export type Moment = { _id: string; title: string; blurb?: string; games?: Game[] | null }
 
@@ -93,8 +96,8 @@ export type ShareTextsData = Record<'teachers' | 'parents' | 'site', { headline?
 
 // ---- Tracking and cookie banner (round 14) ----
 /**
- * The "Tracking and cookie banner" document: the switch, the banner's texts, (round 21) the advertising tags' IDs and
- * (round 22) whether the banner asks first, its design and the tally.
+ * The "Tracking and cookie banner" document: the switch, the banner's texts, (round 21) the advertising tags' IDs,
+ * (round 22) whether the banner asks first, its design and the tally, and (round 23) the two "engaged" conversions.
  */
 export type Tracking = {
   enabled?: boolean
@@ -108,5 +111,7 @@ export type Tracking = {
   googleTagId?: string
   googleParentConversion?: string
   googleTeacherConversion?: string
+  googleParentEngaged?: string
+  googleTeacherEngaged?: string
   metaPixelId?: string
 } | null

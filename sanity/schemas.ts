@@ -1,5 +1,6 @@
 import { defineArrayMember, defineField, defineType } from 'sanity'
 import { AD_ID_HINTS, isAdIdValue, type AdIdField } from '../lib/ad-ids'
+import { PAGE_LAYOUTS } from '../lib/page-layout'
 import { BADGE_KINDS, COSTS, FEELS, GRADES, MINUTES, PLATFORMS, PLAYERS } from '../lib/derive'
 
 export const SINGLETONS = [
@@ -80,6 +81,18 @@ const challenge = defineType({
     // The design dropped the "Copy link" button. Kept hidden so the stored value raises no "unknown field" warning.
     defineField({ name: 'shareUrl', title: '"Copy link" URL', type: 'url', hidden: true }),
   ],
+})
+
+// Round 23: one per page, so the Parents and Teachers pages can be switched on their own. Empty means "classic", as
+// before this field existed (lib/page-layout.ts).
+const layoutField = defineField({
+  name: 'layout',
+  title: 'Page layout',
+  type: 'string',
+  initialValue: 'classic',
+  description:
+    'Games first: the brands strip sits right under the headline, and the Thinking Challenge moves into the list of games (on Teachers, after the moments).',
+  options: { list: PAGE_LAYOUTS, layout: 'radio' },
 })
 
 const heroFields = [
@@ -202,6 +215,7 @@ const teachersPage = defineType({
   fields: [
     ...heroFields,
     defineField({ name: 'searchPlaceholder', type: 'string', initialValue: 'Search games by name' }),
+    layoutField,
     defineField({ name: 'challenge', type: 'challenge' }),
     defineField({ name: 'momentsHeading', type: 'string', initialValue: "What's the moment?" }),
     defineField({
@@ -227,6 +241,7 @@ const parentsPage = defineType({
   type: 'document',
   fields: [
     ...heroFields,
+    layoutField,
     defineField({ name: 'challenge', type: 'challenge' }),
     defineField({ name: 'searchPlaceholder', type: 'string', initialValue: 'Search games by name' }),
     defineField({ name: 'emptyText', title: 'No results message', type: 'string', initialValue: 'Nothing matches all of those.' }),
@@ -879,7 +894,10 @@ const privacyPage = defineType({
   preview: { prepare: () => ({ title: 'Privacy policy' }) },
 })
 
-/** One of the four advertising IDs (round 21): a one-line field, checked for its shape so a typing mistake is caught. */
+/**
+ * One of the advertising IDs (round 21; round 23 added the two "engaged" conversions): a one-line field, checked for its
+ * shape so a typing mistake is caught.
+ */
 const adIdField = (name: AdIdField, title: string, description: string) =>
   defineField({
     name,
@@ -967,6 +985,18 @@ const tracking = defineType({
       'googleTeacherConversion',
       'Google Ads conversion: a teacher opens a game',
       'The conversion action\'s "send to" value (AW-…/…). Sent each time a game is opened on the Teachers page or in an article for teachers. Empty: not sent.',
+    ),
+    // Round 23: once per visit, the first time a visitor on the Parents or Teachers page opens a game, saves one, clicks
+    // a brand or a Challenge button (lib/analytics.ts). Set these conversions to Secondary in Google Ads.
+    adIdField(
+      'googleParentEngaged',
+      'Google Ads conversion: parent engaged (send to)',
+      'The conversion action\'s "send to" value (AW-…/…). Sent once per visit, the first time a visitor on the Parents page opens a game, saves one, clicks a brand or a Challenge button. Empty: the Google tag event is sent, with no conversion.',
+    ),
+    adIdField(
+      'googleTeacherEngaged',
+      'Google Ads conversion: teacher engaged (send to)',
+      'The conversion action\'s "send to" value (AW-…/…). Sent once per visit, the first time a visitor on the Teachers page opens a game, saves one, clicks a brand or a Challenge button. Empty: the Google tag event is sent, with no conversion.',
     ),
     adIdField('metaPixelId', 'Meta Pixel ID', 'From Meta Events Manager (digits only). Empty: the Pixel is not loaded.'),
   ],

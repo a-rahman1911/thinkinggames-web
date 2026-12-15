@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BackToTop } from './BackToTop'
 import { BrandsPanel } from './BrandsPanel'
-import { ChallengeBanner } from './ChallengeBanner'
+import { ChallengeBanner, ChallengeRow, showChallenge } from './ChallengeBanner'
 import { TeacherGameRow } from './GameBits'
 import { Header } from './Header'
 import { Highlight } from './Highlight'
@@ -12,14 +12,20 @@ import { SavedList } from './saved/SavedList'
 import { IdeaStrip } from './ideas/IdeaStrip'
 import type { IdeasForPage } from './ideas/load'
 import type { SavedListData } from './saved/load'
-import { searchQuery, track } from '@/lib/analytics'
+import { notePageLayout, searchQuery, track } from '@/lib/analytics'
 import { TEACHER_GROUPS, facetValues, sortGames, teacherMoments, type FacetKey, type FilterGroup } from '@/lib/derive'
+import { pageLayout } from '@/lib/page-layout'
 import type { AudienceGame, TeachersData } from '@/sanity/types'
 
 type Sel = Partial<Record<FacetKey, string | null>>
 
 export function TeachersView({ data, savedList, ideas }: { data: TeachersData; savedList?: SavedListData; ideas?: IdeasForPage }) {
   const { page } = data
+  // Round 23: "Page layout" in Studio. Classic (empty) is the page as before; games first moves the Challenge to a row
+  // after the moments. Events sent from this page carry it as `layout` (lib/analytics.ts), so it is noted before any.
+  const layout = pageLayout(page?.layout)
+  const gamesFirst = layout === 'gamesFirst'
+  notePageLayout('teachers', layout)
   // Games inside a moment keep the order of the moment's games list (set by hand in Studio). lib/derive.ts; the
   // page's structured data lists the games in this same order.
   const moments = useMemo(() => teacherMoments(data.moments), [data.moments])
@@ -90,7 +96,7 @@ export function TeachersView({ data, savedList, ideas }: { data: TeachersData; s
         style={{ display: 'flex', flexDirection: 'column', gap: 32, paddingBlock: 'clamp(24px,3vw,32px) clamp(64px,8vw,112px)' }}
       >
         <div className="challenge-stack">
-          <ChallengeBanner data={page?.challenge} audience="teachers" />
+          {!gamesFirst && <ChallengeBanner data={page?.challenge} audience="teachers" />}
           <BrandsPanel brands={data.brands} page="teachers" />
         </div>
 
@@ -225,6 +231,8 @@ export function TeachersView({ data, savedList, ideas }: { data: TeachersData; s
                   </div>
                 )
               })}
+              {/* Games first (round 23): the Challenge, after the moments; only here, not with the search results. */}
+              {gamesFirst && showChallenge(page?.challenge) && <ChallengeRow data={page.challenge} audience="teachers" />}
             </div>
           )}
           <BackToTop />

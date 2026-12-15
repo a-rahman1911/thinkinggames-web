@@ -289,8 +289,15 @@ test('searchQuery: trimmed, lower case, 60 characters at most, and nothing under
   assert.equal(searchQuery('a'.repeat(59) + ' b'), 'a'.repeat(59))
 })
 
-test('outbound events use the beacon transport (second_game_opened is sent by the same click as card_clicked)', () => {
-  assert.deepEqual([...OUTBOUND_EVENTS].sort(), ['brand_clicked', 'card_clicked', 'challenge_clicked', 'second_game_opened'])
+test('outbound events use the beacon transport (second_game_opened and the engaged events are sent by the same click)', () => {
+  assert.deepEqual([...OUTBOUND_EVENTS].sort(), [
+    'brand_clicked',
+    'card_clicked',
+    'challenge_clicked',
+    'parent_engaged',
+    'second_game_opened',
+    'teacher_engaged',
+  ])
 })
 
 // ---- second_game_opened (round 20) ----

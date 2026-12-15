@@ -29,6 +29,7 @@ export const welcomeQuery = groq`*[_type == "homePage"][0]{ enabled, label, head
 
 // A moment's games array is the source of truth for which games it holds and in what order.
 // Games that are off the Teachers page or hidden are left out; the order is kept.
+// The page documents are read whole ("page"), so round 23's `layout` field comes with them.
 export const teachersQuery = groq`{
   "page": *[_type == "teachersPage"][0],
   "moments": *[_type == "moment"] | order(order asc){
@@ -60,7 +61,7 @@ export const articlesQuery = groq`*[_type == "article" && defined(slug.current)]
 export const privacyPageQuery = groq`*[_type == "privacyPage"][0]{ _updatedAt, title, updated, body, seo }`
 
 // ---- Tracking and cookie banner (round 14) ----
-export const trackingQuery = groq`*[_type == "tracking"][0]{ enabled, askFirst, bannerStyle, countBanner, text, acceptLabel, declineLabel, gpcText, googleTagId, googleParentConversion, googleTeacherConversion, metaPixelId }`
+export const trackingQuery = groq`*[_type == "tracking"][0]{ enabled, askFirst, bannerStyle, countBanner, text, acceptLabel, declineLabel, gpcText, googleTagId, googleParentConversion, googleTeacherConversion, googleParentEngaged, googleTeacherEngaged, metaPixelId }`
 
 // ---- Search and share (round 19) ----
 // The words of the three share pictures (lib/share-picture.tsx): the Teachers and Parents headlines, and the
