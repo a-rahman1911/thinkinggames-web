@@ -91,7 +91,7 @@ const layoutField = defineField({
   type: 'string',
   initialValue: 'classic',
   description:
-    'Games first: the brands strip sits right under the headline, and the Thinking Challenge moves into the list of games (on Teachers, after the moments).',
+    'Games first: the brands strip sits right under the headline, in a navy box, and the Thinking Challenge moves into the list of games (on Teachers, after the moments).',
   options: { list: PAGE_LAYOUTS, layout: 'radio' },
 })
 

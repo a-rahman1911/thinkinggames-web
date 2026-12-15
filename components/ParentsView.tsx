@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BackToTop } from './BackToTop'
-import { BrandsPanel } from './BrandsPanel'
+import { BrandsPanel, aroundNavy } from './BrandsPanel'
 import { ChallengeBanner, ChallengeCard, showChallenge } from './ChallengeBanner'
 import { ParentGameCard } from './GameBits'
 import { Header } from './Header'
@@ -39,6 +39,10 @@ export function ParentsView({ data, savedList, ideas }: { data: ParentsData; sav
   const layout = pageLayout(page?.layout)
   const gamesFirst = layout === 'gamesFirst'
   notePageLayout('parents', layout)
+  // Round 23b: games first draws the brands strip in a navy box, and the space around the box shrinks by its padding.
+  // Only when there are brands: with none there is no box, and the space stays as it was.
+  const navyBox = gamesFirst && !!data.brands?.length
+  const space = 'clamp(24px,3vw,32px)'
   // Games first: the Challenge card comes after the 6th game from 641px, after the 4th up to 640px (lib/page-layout.ts).
   // The server renders it after the 6th; on a phone it moves up as the page hydrates, far below the first screen.
   const wide = useMedia(ABOVE_PHONE, true)
@@ -217,12 +221,12 @@ export function ParentsView({ data, savedList, ideas }: { data: ParentsData; sav
         {page?.subline && <p>{page.subline}</p>}
       </section>
 
-      <div className="wrap challenge-stack" style={{ paddingTop: 'clamp(24px,3vw,32px)' }}>
+      <div className="wrap challenge-stack" style={{ paddingTop: navyBox ? aroundNavy(space, 'top') : space }}>
         {!gamesFirst && <ChallengeBanner data={page?.challenge} audience="parents" />}
-        <BrandsPanel brands={data.brands} page="parents" />
+        <BrandsPanel brands={data.brands} page="parents" tone={navyBox ? 'navy' : undefined} />
       </div>
 
-      <main className="wrap lib" style={{ paddingBlock: 'clamp(24px,3vw,32px) clamp(64px,8vw,112px)' }}>
+      <main className="wrap lib" style={{ paddingBlock: `${navyBox ? aroundNavy(space, 'bottom') : space} clamp(64px,8vw,112px)` }}>
         <aside
           id="filters-panel"
           ref={panelRef}
