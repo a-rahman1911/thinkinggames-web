@@ -4,7 +4,7 @@ Checked on 2026-12-15 against production builds (`next build` + `next start`) of
 
 ## How it was checked
 
-- **Four builds**, all against a read-only copy of the production dataset, read 2026-12-15. They were redone after the gaps were tightened; every number and screenshot here is from that second run. The layout was set **in memory only** by `scripts/ideas-fixtures/mock.cjs` (`EXTRA_FIXTURES`). Nothing was written to Sanity.
+- **Four builds**, all against a read-only copy of the production dataset, read 2026-12-15. They were redone after each change: every number and screenshot here is from the last run, with the 12px floor. The layout was set **in memory only** by `scripts/ideas-fixtures/mock.cjs` (`EXTRA_FIXTURES`). Nothing was written to Sanity.
   - **M**: `main`, classic (port 3100).
   - **G0**: `main`, games first: the strip without the box (port 3200).
   - **P**: this branch, classic (port 3000).
@@ -90,24 +90,34 @@ There's no `brands--navy` on any classic page, and the dark Challenge band is th
 
 ## 3. Where the first game starts
 
-**Changed after the first review.** The owner chose to tighten the space around the box. The box separates itself, so in games first the space above it shrinks by the box's top padding and the space below by its bottom padding. The box's own padding is unchanged. Where that would leave less than 3px (641 to about 900px wide), the space stops at 3px. The rule is `aroundNavy()` in `components/BrandsPanel.tsx`, with the values in `app/globals.css` (`--navy-pad-top`, `--navy-pad-bottom`, `--navy-gap-min`). When a page has no brands there is no box, and the space stays as it was.
+**Changed twice after review.**
 
-Positions are CSS pixels from the top of the page, to two decimals as the browser reports them:
+1. The owner chose to tighten the space around the box. The box separates itself, so in games first the space above it shrinks by the box's top padding and the space below by its bottom padding. The box's own padding is unchanged.
+2. The owner then set the least space left (the floor, `--navy-gap-min`) to **12px**. Before that it was 3px.
 
-- **Before the box** is G0 (`main`, games first).
-- **Box, gaps kept** is the first version of this PR (e50fdb6).
-- **Now** is G (this branch).
+All the tightened spaces were under 12px, so the floor now applies at every width. The space above and below the box is 12px, except 14px below it on Teachers up to 640px.
 
-| Width (window) | Page | Space above the strip: before → now | Space below: before → now | First game (Parents) / first moment (Teachers): before the box → box, gaps kept → **now** |
+The rule is `aroundNavy()` in `components/BrandsPanel.tsx`, with the values in `app/globals.css` (`--navy-pad-top`, `--navy-pad-bottom`, `--navy-gap-min`). When a page has no brands there is no box, and the space stays as it was.
+
+Positions are CSS pixels from the top of the page, to two decimals as the browser reports them. The last column's shift is against "before the box".
+
+| Width (window) | Page | Space above the strip: before → now | Space below: before → now | First game (Parents) / first moment (Teachers): before the box · box, gaps kept · 3px floor · **12px floor (now)** |
 |---|---|---|---|---|
-| 1440 (900) | Parents | 32 → 10 | 32 → 8 | 558.8 → 604.8 → **558.8 (0)** |
-| 1024 (768) | Parents | 30.72 → 8.72 | 30.72 → 6.72 | 534.7 → 580.7 → **534.7 (0)** |
-| 768 (1024) | Parents | 24 → 3 | 24 → 3 | 599.59 → 645.59 → **603.59 (+4)** |
-| 390 (844) | Parents | 24 → 6 | 24 → 6 | 635.16 → 671.16 → **635.16 (0)** |
-| 1440 (900) | Teachers | 32 → 10 | 32 → 8 | 640.81 → 686.81 → **640.81 (0)** |
-| 1024 (768) | Teachers | 30.72 → 8.72 | 32 → 8 | 668.28 → 714.28 → **668.28 (0)** |
-| 768 (1024) | Teachers | 24 → 3 | 32 → 8 | 635.69 → 681.69 → **636.69 (+1)** |
-| 390 (844) | Teachers | 24 → 6 | 32 → 14 | 919.83 → 955.83 → **919.83 (0)** |
+| 1440 (900) | Parents | 32 → 12 | 32 → 12 | 558.8 · 604.8 · 558.8 · **564.8 (+6)** |
+| 1024 (768) | Parents | 30.72 → 12 | 30.72 → 12 | 534.7 · 580.7 · 534.7 · **543.27 (+8.57)** |
+| 768 (1024) | Parents | 24 → 12 | 24 → 12 | 599.59 · 645.59 · 603.59 · **621.59 (+22)** |
+| 390 (844) | Parents | 24 → 12 | 24 → 12 | 635.16 · 671.16 · 635.16 · **647.16 (+12)** |
+| 1440 (900) | Teachers | 32 → 12 | 32 → 12 | 640.81 · 686.81 · 640.81 · **646.81 (+6)** |
+| 1024 (768) | Teachers | 30.72 → 12 | 32 → 12 | 668.28 · 714.28 · 668.28 · **675.56 (+7.28)** |
+| 768 (1024) | Teachers | 24 → 12 | 32 → 12 | 635.69 · 681.69 · 636.69 · **649.69 (+14)** |
+| 390 (844) | Teachers | 24 → 12 | 32 → 14 | 919.83 · 955.83 · 919.83 · **925.83 (+6)** |
+
+**What the columns are:**
+
+- **Before the box:** G0 (`main`, games first).
+- **Box, gaps kept:** the first commit (e50fdb6).
+- **3px floor:** the second commit (437d13a).
+- **12px floor:** this branch now.
 
 **What the two spaces are:**
 
@@ -115,16 +125,16 @@ Positions are CSS pixels from the top of the page, to two decimals as the browse
 - **Below:** on Parents, to the inside of the library's top padding (where the search box starts); on Teachers, to the "What's the moment?" section.
 - The strip is 130px tall without the box. With it, it is 176px, or 166px up to 640px.
 
-**Between the four widths** (window 900px tall; the shift of the first game against "before the box"):
+**Between the four widths** (window 900px tall; the shift of the first game against "before the box", with the 12px floor):
 
-| Width | 640 | 641–800 | 833 | 860 | 900 and up |
-|---|---|---|---|---|---|
-| Parents | 0 | +4 | +2 | +1.2 | 0 |
-| Teachers | 0 | +1 | 0 | 0 | 0 |
+| Width | 640 | 641–800 | 833 | 860 | 900 | 1000 | 1440 |
+|---|---|---|---|---|---|---|---|
+| Parents | +12 | +22 | +20 | +18.4 | +16 | +10 | +6 |
+| Teachers | +6 | +14 | +13 | +12.2 | +11 | +8 | +6 |
 
-So the first game and the first moment start within 4px of where they did before the box, at every width.
+**So with the 12px floor the games start 6 to 22px lower than without the box.** That is no longer within a few pixels: the owner chose the 12px floor knowing this. The most is on Parents from 641 to 800px, where the page had the least space to give (24px above and below).
 
-**The tightest place** is 641 to about 900px. There the box is 3px under the subline, and on Parents 3px above the search box ([768](1-first-parents-768.jpg)).
+**On the first screen:** the first game (Parents) and the first moment (Teachers) are still on it wherever they were before. The tightest is Teachers at 1024×768: 92px of the first moment shows (100px before the box). Teachers at 390 was below the first screen before and still is.
 
 ## 4. Tests, type check, build
 

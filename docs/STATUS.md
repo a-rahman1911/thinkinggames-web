@@ -37,23 +37,25 @@ Running record of what is done, what is open, and decisions made. Updated in eac
     - **Tiles:** white, with their 1px border white, so no visible edge. Hover: the border turns orange, plus 1px of orange inset shadow inside it, so the orange is 2px and the tile keeps its size. The logos keep `mix-blend-mode: multiply`.
     - **Focus:** unchanged, the site's orange outline. It is visible around the arrows on the navy and inside the white tiles.
     - **Scrolling:** the row of tiles still scrolls sideways inside the box, and is clipped at the box's inner edge.
-    - **The space around it (decided by the owner after the first review).** The box separates itself, so in games first the space above it shrinks by its top padding and the space below by its bottom padding, never below 3px.
-      - The first game (Parents) and the first moment (Teachers) start where they did before the box: to the pixel at 1440, 1024 and 390.
-      - At 768 they are 4px lower on Parents and 1px lower on Teachers. Across all widths it is at most 4px (Parents, 641 to 800px), where the 3px floor applies.
-      - The spaces, from 1440 down to 768:
-        - above the box: 10, 8.7, then 3px;
-        - below it: 8, 6.7, then 3px on Parents, and 8px on Teachers.
-      - At 390: 6px above, and 6px below on Parents (14px on Teachers).
+    - **The space around it (decided by the owner after review).** The box separates itself, so in games first the space above it shrinks by its top padding and the space below by its bottom padding, but never below `--navy-gap-min`. The owner set that floor to **12px**.
+      - The floor applies at every width, because all the tightened spaces were under 12px. So there is 12px above and below the box, except 14px below it on Teachers up to 640px.
+      - The first game (Parents) and the first moment (Teachers) start 6 to 22px lower than without the box:
+        - Parents: +6 at 1440, +8.6 at 1024, +22 at 768, +12 at 390;
+        - Teachers: +6 at 1440, +7.3 at 1024, +14 at 768, +6 at 390.
+      - They are still on the first screen wherever they were before.
       - When a page has no brands, there is no box and the space stays as it was.
     - **Unchanged:** the strip's place, its contents, its scrolling, the arrows' behaviour and `brand_clicked`. In games first the page's HTML is `main`'s apart from the class and those spacing values.
   - **Checks.**
     - **Screenshots** at 1440, 1024, 768 and 390, both pages, games first: the first screen; the box with the arrows at the start, in the middle and at the end; a tile hovered and an arrow hovered; keyboard focus on an arrow and on a tile.
-    - **Classic against `main`:** the same HTML and 0 differing pixels on `/parents`, `/teachers` and `/` at all four widths (checked again after the gaps were tightened).
+    - **Classic against `main`:** the same HTML and 0 differing pixels on `/parents`, `/teachers` and `/` at all four widths (checked again after each change, last with the 12px floor).
     - **Where the games start, before and after:** `docs/screenshots/round23b/evidence.md`, section 3.
     - **Not checked in a browser:** a games-first page with no brands (nothing shown, the space as before); it is one condition in each page.
     - **`npm test`:** 216 pass. **`npx tsc --noEmit`:** clean. **`next build`:** passes.
   - **Differs from the brief, or was decided here.**
-    - **The gaps around the box are tighter than the brief's "stays as it is".** The first version kept them, and the first game then started 46px lower (36px up to 640px), which broke the brief's check 3. The owner chose to tighten the gaps (above). The 3px floor between 641 and about 900px was decided here, so that the box never touches the subline or the search box; it costs up to 4px.
+    - **The gaps around the box are tighter than the brief's "stays as it is", and the games start lower than before the box.**
+      - The first version kept the gaps, and the first game then started 46px lower (36px up to 640px). That broke the brief's check 3.
+      - The owner chose to tighten the gaps. A 3px floor put the games within 4px of where they were, but left the box 3px from the subline and the search box at 641 to 900px.
+      - The owner then set the floor to 12px, so the games start 6 to 22px lower than without the box (above).
     - **"In the middle" from 761px up.** The arrows move five tiles a click, and there are 10 brands, so one click goes straight from the start to the end there. That was already so on `main`. The middle screenshot is the row slid two tiles, as a swipe does. At 390 it is one click.
     - **The 2px hover border** is the existing 1px border plus 1px of inset shadow. A 2px border would have changed the tile's inner size by 2px, which the brief says must not happen.
   - **After the merge.** Nothing to set in Studio: "Page layout" is already "Games first" on both pages.
