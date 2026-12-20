@@ -135,7 +135,7 @@ const siteSettings = defineType({
       name: 'savedList',
       title: 'Saved list (test)',
       type: 'boolean',
-      description: 'Lets visitors save games to a list in their browser and share it. Off by default.',
+      description: 'Lets visitors put games on a list in their browser and share it. Off by default.',
     }),
   ],
   preview: { prepare: () => ({ title: 'Site settings' }) },

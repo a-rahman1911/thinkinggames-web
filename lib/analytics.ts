@@ -200,7 +200,7 @@ export const cardClicked = (game: TrackedGame, where: CardWhere): Sent =>
     position: where.position,
   })
 
-/** `game_saved`: "+ Save" on a card. */
+/** `game_saved`: "+ My list" on a card (adding only). */
 export const gameSaved = (game: TrackedGame, where: CardWhere): Sent =>
   clean({ game: game.name, game_id: game._id, program: siteName(game), persona: toPersona(where.audience), surface: where.surface })
 
