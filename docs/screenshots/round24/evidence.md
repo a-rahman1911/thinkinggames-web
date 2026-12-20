@@ -1,6 +1,6 @@
 # Round 24: evidence ("+ Save" becomes "+ My list")
 
-Checked on 2026-12-20 against production builds (`next build` + `next start`) of this branch and of `main` (1c8061b), both against the production dataset, read only. The "Saved list (test)" switch is off on the live site, so it was turned on **in memory only** with `scripts/ideas-fixtures/mock.cjs` (`EXTRA_FIXTURES` = `[{"_id":"siteSettings","savedList":true}]`). Nothing was written to Sanity. The browser is Playwright's Chromium (headless, Linux). Requests to anything but the local server and `cdn.sanity.io` were answered locally. Screenshots are at device scale 2.
+Checked on 2026-12-20 against production builds (`next build` + `next start`) of this branch and of `main` (1c8061b), both against the production dataset, read only. The "Saved list (test)" switch is **on in the live dataset** (`siteSettings.savedList: true`, read 2026-12-20), so these builds show what visitors will see once this is merged and deployed. The builds read the live dataset through `scripts/ideas-fixtures/mock.cjs`; its `EXTRA_FIXTURES` overlay (`[{"_id":"siteSettings","savedList":true}]`) set a value that was already true. Nothing was written to Sanity. (The first version of this file said the switch was off. It was never read as off; see the round 24 entry in `docs/STATUS.md`.) The browser is Playwright's Chromium (headless, Linux). Requests to anything but the local server and `cdn.sanity.io` were answered locally. Screenshots are at device scale 2.
 
 ## Label widths (`.btn-save`, Inter 700 14px, padding 9px 14px, border 2px, no min-width)
 
@@ -49,7 +49,7 @@ Add one: "1 game on your list". Add another: "2 games on your list". Take both o
 | Teachers moment row, after | [desktop](teachers-row-after-desktop.png) | [390](teachers-row-after-390.png) |
 | Bar at the bottom | [page](bar-desktop.png) · [bar](bar-element-desktop.png) | [page](bar-390.png) · [bar](bar-element-390.png) |
 | Drawer, two games | [desktop](drawer-two-games-desktop.png) | [390](drawer-two-games-390.png) |
-| Drawer, empty | [desktop](drawer-empty-desktop.png) | [390](drawer-empty-390.png) |
+| Drawer, empty (heading "Your list is empty", text "Use “+ My list” on any game.") | [desktop](drawer-empty-desktop.png) | [390](drawer-empty-390.png) |
 | Shared list from a link, Parents | [desktop](shared-parents-desktop.png) | [390](shared-parents-390.png) |
 | Shared list from a link, Teachers | [desktop](shared-teachers-desktop.png) | [390](shared-teachers-390.png) |
 | After "Add all to my list" | | [390](shared-after-add-all-390.png) |

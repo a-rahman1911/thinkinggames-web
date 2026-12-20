@@ -262,7 +262,7 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
                     ))}
                   </ul>
                 ) : (
-                  <p className="saved-empty">Your list is empty. Use “+ My list” on any game.</p>
+                  <p className="saved-empty">Use “+ My list” on any game.</p>
                 )}
               </div>
 
