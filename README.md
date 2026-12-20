@@ -75,7 +75,7 @@ PostHog, behind the cookie banner (round 14): nothing is captured until the visi
 | `filter_applied` | A filter option ticked or unticked, either page | `page`, `group`, `value`, `selected`, `results_count` |
 | `search_performed` | Teachers search, 1 second after typing stops, 2+ characters, once per query | `query`, `results_count` |
 | `moment_opened` | A visitor opens a moment | `moment`, `position` |
-| `game_saved` | "+ Save" (not un-saving) | `game`, `game_id`, `program`, `persona`, `surface` |
+| `game_saved` | "+ My list" (adding, not taking off) | `game`, `game_id`, `program`, `persona`, `surface` |
 | `saved_list_opened` | "View list" | `count` |
 | `saved_list_link_copied` | "Copy link to this list", "Copy as text", or the share sheet | `count`, `method` (`link`, `text`, `share`) |
 | `saved_list_shared_opened` | A page opened with `?list=` shows the shared view | `count` |

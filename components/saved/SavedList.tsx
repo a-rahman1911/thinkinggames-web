@@ -24,7 +24,7 @@ type Copied = { kind: 'link' | 'text'; value: string }
  *
  * The drawer has two modes. "mine" is the visitor's own list. "shared" is a list from a link
  * (/teachers?list=… or /parents?list=…): it opens by itself and leaves the visitor's own list alone
- * until they press "Save all to my list".
+ * until they press "Add all to my list".
  */
 export function SavedList({ audience, games, all }: { audience: SavedAudience; games: SavedGame[]; all: SavedGame[] }) {
   const { ids, available } = useSaved()
@@ -128,7 +128,7 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
   useEffect(() => {
     if (settled.current === null || settled.current === count) return
     settled.current = count
-    setAnnounce(count ? `${countLabel(count)} saved` : 'No games saved')
+    setAnnounce(count ? `${countLabel(count)} on your list` : 'Your list is empty')
   }, [count])
 
   // "Link copied ✓" / "Copied ✓" go back to the button's label after 1.6 seconds.
@@ -175,7 +175,7 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
     }
   }
 
-  // After a button removes itself (×, Clear list, Save all), focus goes back to the drawer.
+  // After a button removes itself (×, Clear list, Add all), focus goes back to the drawer.
   const refocus = () => dialogRef.current?.focus({ preventScroll: true })
   const remove = (id: string) => {
     writeSaved(mine.filter((x) => x !== id))
@@ -193,7 +193,8 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
     refocus()
   }
 
-  const title = mode === 'shared' ? countLabel(rows.length) : rows.length ? countLabel(rows.length, 'saved game') : 'No saved games'
+  // The shared list's heading is always the count; your own list says when it is empty.
+  const title = rows.length || mode === 'shared' ? countLabel(rows.length) : 'Your list is empty'
 
   return (
     <>
@@ -204,7 +205,7 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
       {count > 0 && !open && (
         <div className="saved-tray">
           <div>
-            <span>{countLabel(count)} saved</span>
+            <span>{countLabel(count)} on your list</span>
             <button
               ref={trayRef}
               type="button"
@@ -261,16 +262,16 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
                     ))}
                   </ul>
                 ) : (
-                  <p className="saved-empty">Nothing saved yet. Use “+ Save” on any game.</p>
+                  <p className="saved-empty">Your list is empty. Use “+ My list” on any game.</p>
                 )}
               </div>
 
               {mode === 'shared' ? (
                 <div className="saved-foot">
                   <button type="button" className="saved-primary" disabled={allSaved} onClick={saveAll}>
-                    {allSaved ? 'All saved ✓' : 'Save all to my list'}
+                    {allSaved ? 'All on your list ✓' : 'Add all to my list'}
                   </button>
-                  <p className="saved-note">Someone sent you these games. Saving keeps them in this browser.</p>
+                  <p className="saved-note">Someone sent you these games. Adding them keeps them in this browser.</p>
                 </div>
               ) : (
                 rows.length > 0 && (
@@ -291,7 +292,7 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
                     )}
                     {rows.length > MAX_LINK && <p className="saved-note">The link holds the first {MAX_LINK} games.</p>}
                     <p className="saved-note saved-foot-line">
-                      <span>Saved in this browser only.</span>
+                      <span>Your list stays in this browser only.</span>
                       <button type="button" className="link-btn" onClick={clear}>
                         Clear list
                       </button>

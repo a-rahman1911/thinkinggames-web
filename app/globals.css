@@ -159,7 +159,7 @@ h1,h2,h3,p{margin:0}
    of the screen while the cards scroll under it, as wide as the results column. The line under it is always there.
    Up to 860px it makes no box (see the filters panel block). */
 .results-bar{position:sticky;top:0;z-index:5;margin-top:-12px;padding:12px 0;background:#fff;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
-/* A card's "+ Save" or "Play" reached with the keyboard comes to rest below the bar that sticks (the search bar from
+/* A card's "+ My list" or "Play" reached with the keyboard comes to rest below the bar that sticks (the search bar from
    861px, the "Filters" bar from 641 to 860px) with the card's top in view (the buttons sit at the card's foot, up to
    about 190px below its top), never under the bar. Not on phones (the ≤640px block). */
 .results .cards :is(a,button){scroll-margin-top:360px}
@@ -369,7 +369,10 @@ body:has(> .ftr){display:flex;flex-direction:column;min-height:100vh;min-height:
 
 /* ---- Saved list (test, round 8). Remove this whole block to remove the feature's styles. ---- */
 .card-actions{display:flex;gap:6px;flex:1 0 auto}
-.btn-save{flex:0 0 auto;min-width:96px;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border-radius:999px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
+/* Round 24: min-width fits the wider label, "✓ On my list" (115.3px in headless Chromium on Linux, with the padding and
+   border), so switching labels moves nothing. Inter's web subset has no ✓, so the tick comes from a system font and
+   its width differs by OS: 124px leaves about 9px for that. "+ My list" is 90.3px. */
+.btn-save{flex:0 0 auto;min-width:124px;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border-radius:999px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
 .btn-save[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-light)}
 
 /* The tray is not shown over the welcome pop-up. While it shows, the footer bar grows by its height so it never covers the footer links. */

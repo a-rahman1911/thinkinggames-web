@@ -58,7 +58,7 @@ export function ChallengeBanner({ data, audience }: { data?: Challenge; audience
 
 /**
  * Round 23, Parents, games first: one card in the grid of games, with the game card's frame in orange. It is not a
- * game: no "+ Save", no `card_clicked`, and not counted in the games. The eyebrow comes after the title in the markup
+ * game: no "+ My list", no `card_clicked`, and not counted in the games. The eyebrow comes after the title in the markup
  * and shows above it (as "On PBS KIDS" on a game card), so the title is the first thing a screen reader meets.
  */
 export function ChallengeCard({ data, audience }: { data: Challenge; audience: Audience }) {
