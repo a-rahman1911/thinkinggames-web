@@ -408,10 +408,15 @@ body:has(.saved-backdrop){overflow:hidden}
 .saved-primary:disabled{background:var(--accent-light);color:var(--ink);cursor:default}
 .saved-secondary{border:2px solid var(--ink);border-radius:999px;background:#fff;min-height:48px;padding:10px 18px;font-size:16px;font-weight:700;cursor:pointer}
 .saved-secondary:hover{background:var(--soft)}
+/* Round 25: an icon in front of the label ("Share list", "Email this list"); "Email this list" is a mailto: link */
+.saved-primary,.saved-secondary{display:flex;align-items:center;justify-content:center;gap:8px}
+.saved-primary svg,.saved-secondary svg{flex:none}
+a.saved-secondary{color:var(--ink);text-decoration:none}
+a.saved-secondary:hover{color:var(--ink)}
 .saved-note{margin:0;font-size:13px;line-height:1.4;color:var(--muted)}
 .saved-foot-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
 .saved-foot-line .link-btn{color:var(--ink)}
-/* Shown only when the browser blocks copying: the link or text, ready to select */
+/* Shown only when the browser blocks copying: the link, ready to select */
 .saved-field{display:flex;flex-direction:column;gap:6px}
 .saved-field textarea{width:100%;padding:10px 12px;border:2px solid var(--ink);border-radius:12px;background:#fff;font:inherit;font-size:16px;line-height:1.4;resize:none}
 .saved-empty{margin:24px 0 0;padding:28px 20px;border-radius:16px;background:var(--soft);font-size:16px;font-weight:700;text-align:center}

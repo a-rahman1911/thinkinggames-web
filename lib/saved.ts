@@ -56,14 +56,64 @@ export const countLabel = (n: number, noun = 'game') => `${n} ${noun}${n === 1 ?
 export const listUrl = (origin: string, audience: SavedAudience, ids: string[]): string =>
   `${origin.replace(/\/+$/, '')}/${audience}?${LIST_PARAM}=${ids.slice(0, MAX_LINK).join(',')}`
 
-/** The list as plain text: a title, then "• Name: subtitle" with the game's URL on the next line, then the link. */
-export function listText(games: SavedRow[], url: string): string {
-  const lines = ['Thinking Games list']
-  for (const g of games) {
-    const subtitle = g.subtitle?.trim()
-    lines.push(`• ${g.name}${subtitle && subtitle !== g.name ? `: ${subtitle}` : ''}`)
-    if (g.url) lines.push(g.url)
+// ---------------------------------------------------------------------------------------------------
+// Sharing (round 25): "Share list" (the share sheet, or the link copied) and "Email this list" (computers only).
+// ---------------------------------------------------------------------------------------------------
+
+/** How a list left the drawer: the `method` of `saved_list_link_copied`. */
+export type ShareMethod = 'share' | 'link' | 'email'
+
+/** The share sheet's title. */
+export const SHARE_TITLE = 'Thinking Games list'
+/** After this many names, the share message ends with "and N more". */
+export const SHARE_NAMES = 5
+/** Some email programs drop longer `mailto:` links: past this, the email is shortened (`emailHref`). */
+export const MAX_MAILTO = 1800
+
+/** "3 thinking games for you" / "1 thinking game for you": the share message's start and the email's subject. */
+export const forYou = (n: number) => `${countLabel(n, 'thinking game')} for you`
+
+/** "a, b and 3 more": the first `max` names, then how many are left out. */
+function someNames(names: string[], max: number): string {
+  const shown = names.slice(0, max).join(', ')
+  return names.length > max ? `${shown} and ${names.length - max} more` : shown
+}
+
+/** The share sheet's text: "3 thinking games for you: Dominoes, Blockbuster Billy, Reboot Rescue", in list order. */
+export const shareText = (names: string[]): string => `${forYou(names.length)}: ${someNames(names, SHARE_NAMES)}`
+
+/** "• Name: subtitle", or "• Name" when the subtitle is empty or the same as the name. */
+function emailLine(g: SavedRow, subtitles: boolean): string {
+  const subtitle = g.subtitle?.trim()
+  return `• ${g.name}${subtitles && subtitle && subtitle !== g.name ? `: ${subtitle}` : ''}`
+}
+
+/**
+ * The email's body, with \r\n line breaks: a first line, a bullet for each game, then the list link. `shown` games get
+ * a bullet (all by default); the rest are counted in an "and N more" line. No game's own address: the list link
+ * opens the list with an Open button for every game.
+ */
+export function emailBody(games: SavedRow[], url: string, { subtitles = true, shown = games.length } = {}): string {
+  const n = games.length
+  const lines = [n === 1 ? 'Here’s a game I found on Thinking Games:' : `Here are ${n} games I found on Thinking Games:`, '']
+  for (const g of games.slice(0, shown)) lines.push(emailLine(g, subtitles))
+  if (shown < n) lines.push(`and ${n - shown} more`)
+  lines.push('', 'See the list and open the games:', url)
+  return lines.join('\r\n')
+}
+
+const mailto = (subject: string, body: string) => `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+
+/**
+ * "Email this list": a `mailto:` link with the subject and body filled in. If it is longer than MAX_MAILTO characters,
+ * the subtitles go; if it is still longer, the first names that fit are listed and the rest counted ("and N more").
+ * The list link always stays in full.
+ */
+export function emailHref(games: SavedRow[], url: string): string {
+  const subject = forYou(games.length)
+  let href = mailto(subject, emailBody(games, url))
+  for (let shown = games.length; href.length > MAX_MAILTO && shown >= 0; shown--) {
+    href = mailto(subject, emailBody(games, url, { subtitles: false, shown }))
   }
-  lines.push(url)
-  return lines.join('\n')
+  return href
 }

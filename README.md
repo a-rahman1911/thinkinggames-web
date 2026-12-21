@@ -77,7 +77,7 @@ PostHog, behind the cookie banner (round 14): nothing is captured until the visi
 | `moment_opened` | A visitor opens a moment | `moment`, `position` |
 | `game_saved` | "+ My list" (adding, not taking off) | `game`, `game_id`, `program`, `persona`, `surface` |
 | `saved_list_opened` | "View list" | `count` |
-| `saved_list_link_copied` | "Copy link to this list", "Copy as text", or the share sheet | `count`, `method` (`link`, `text`, `share`) |
+| `saved_list_link_copied` | "Share list" (the share sheet, or the link copied) or "Email this list" (round 25; were "Copy link to this list" and "Copy as text") | `count`, `method` (`share`, `link`, `email`; `text` until round 25) |
 | `saved_list_shared_opened` | A page opened with `?list=` shows the shared view | `count` |
 | `brand_clicked` | A brand in "Brands we support" | `brand`, `external_url`, `page` |
 | `article_link_copied` | "Copy link" on an article | `article` |

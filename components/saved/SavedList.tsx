@@ -1,13 +1,26 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { GameImage } from '../GameBits'
 import { GameLink } from '../GameLink'
 import type { SavedGame } from './load'
 import { readSaved, useSaved, writeSaved } from './store'
 import { track, whenTracking } from '@/lib/analytics'
-import { LIST_PARAM, MAX_LINK, countLabel, knownIds, listText, listUrl, mergeIds, parseListParam, type SavedAudience } from '@/lib/saved'
+import {
+  LIST_PARAM,
+  MAX_LINK,
+  SHARE_TITLE,
+  countLabel,
+  emailHref,
+  knownIds,
+  listUrl,
+  mergeIds,
+  parseListParam,
+  shareText,
+  type SavedAudience,
+  type ShareMethod,
+} from '@/lib/saved'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea, [tabindex]:not([tabindex="-1"])'
 const ACCENT = {
@@ -15,7 +28,26 @@ const ACCENT = {
   parents: { '--accent': 'var(--parent)', '--accent-light': 'var(--parent-light)' },
 } as Record<SavedAudience, React.CSSProperties>
 
-type Copied = { kind: 'link' | 'text'; value: string }
+/**
+ * Round 25: "Share list" opens the share sheet on touch devices that have one (`navigator.share` and a coarse
+ * pointer), the same rule as since round 8. Everywhere else it copies the link, and "Email this list" shows under it.
+ */
+const hasShareSheet = () => typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches
+
+/** An arrow up out of a tray. */
+const ShareIcon = () => (
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 15V3M7.5 7.5 12 3l4.5 4.5" />
+    <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+  </svg>
+)
+
+const MailIcon = () => (
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3.5 6.5 8.5 6.5 8.5-6.5" />
+  </svg>
+)
 
 /**
  * Saved list (test, round 8): the tray at the bottom of the screen and the drawer it opens. Mounted once per
@@ -25,6 +57,9 @@ type Copied = { kind: 'link' | 'text'; value: string }
  * The drawer has two modes. "mine" is the visitor's own list. "shared" is a list from a link
  * (/teachers?list=… or /parents?list=…): it opens by itself and leaves the visitor's own list alone
  * until they press "Add all to my list".
+ *
+ * Round 25: the footer of "mine" has "Share list" and, on computers, "Email this list" (it was "Copy link to this
+ * list" and "Copy as text").
  */
 export function SavedList({ audience, games, all }: { audience: SavedAudience; games: SavedGame[]; all: SavedGame[] }) {
   const { ids, available } = useSaved()
@@ -35,8 +70,11 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
 
   const [mode, setMode] = useState<'mine' | 'shared' | null>(null)
   const [shared, setShared] = useState<string[]>([])
-  const [done, setDone] = useState<'link' | 'text' | null>(null)
-  const [blocked, setBlocked] = useState<Copied | null>(null)
+  // "Link copied ✓" is showing; the link the browser would not copy, shown in a field to copy by hand.
+  const [done, setDone] = useState(false)
+  const [blocked, setBlocked] = useState<string | null>(null)
+  // Share sheet or not, decided in the browser each time the drawer opens, so both buttons agree. Null until then.
+  const [sheet, setSheet] = useState<boolean | null>(null)
   const [announce, setAnnounce] = useState('')
   const dialogRef = useRef<HTMLDivElement>(null)
   const trayRef = useRef<HTMLButtonElement>(null)
@@ -52,7 +90,7 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
   const close = () => {
     setMode(null)
     setBlocked(null)
-    setDone(null)
+    setDone(false)
     dropParam()
     // The tray comes back with the next render; return focus to its button if it is there.
     requestAnimationFrame(() => trayRef.current?.focus({ preventScroll: true }))
@@ -86,6 +124,11 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
   // While the drawer is open: focus moves in and is trapped, Esc closes it, and the page behind is inert.
   // (That it does not scroll is CSS: body:has(.saved-backdrop).) Same approach as WelcomeDialog.
   const open = mode !== null
+  // Before the drawer is painted, so "Email this list" does not flash on phones. The drawer only renders in the
+  // browser (it opens on a click or from the address), so the server never has to guess.
+  useLayoutEffect(() => {
+    if (open) setSheet(hasShareSheet())
+  }, [open])
   useEffect(() => {
     if (!open) return
     const dialog = dialogRef.current
@@ -131,14 +174,14 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
     setAnnounce(count ? `${countLabel(count)} on your list` : 'Your list is empty')
   }, [count])
 
-  // "Link copied ✓" / "Copied ✓" go back to the button's label after 1.6 seconds.
+  // "Link copied ✓" goes back to "Share list" after 1.6 seconds.
   useEffect(() => {
     if (!done) return
-    const t = setTimeout(() => setDone(null), 1600)
+    const t = setTimeout(() => setDone(false), 1600)
     return () => clearTimeout(t)
   }, [done])
 
-  // The clipboard was blocked: the link or text is shown in a field, selected and ready to copy by hand.
+  // The clipboard was blocked: the link is shown in a field, selected and ready to copy by hand.
   useEffect(() => {
     if (!blocked) return
     fieldRef.current?.focus()
@@ -150,28 +193,31 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
   const rows = (mode === 'shared' ? shared : mine).map((id) => byId.get(id)).filter((g): g is SavedGame => !!g)
   const allSaved = shared.every((id) => mine.includes(id))
 
-  const copy = async (kind: Copied['kind']) => {
-    const url = listUrl(window.location.origin, audience, mine)
-    // On touch devices that have one, the link goes to the share sheet instead.
-    if (kind === 'link' && typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+  // The games the link holds (the first MAX_LINK), for the share message and the email.
+  const linked = rows.slice(0, MAX_LINK)
+  const url = mode === 'mine' ? listUrl(window.location.origin, audience, mine) : ''
+  const sent = (method: ShareMethod) => track('saved_list_link_copied', { count: mine.length, method })
+
+  const share = async () => {
+    // The share sheet; closing it sends nothing. Any other failure copies the link instead.
+    if (sheet) {
       try {
-        await navigator.share({ title: 'Thinking Games list', url })
-        track('saved_list_link_copied', { count: mine.length, method: 'share' })
+        await navigator.share({ title: SHARE_TITLE, text: shareText(linked.map((g) => g.name)), url })
+        sent('share')
         return
       } catch (e) {
         if ((e as { name?: string } | null)?.name === 'AbortError') return
       }
     }
-    const value = kind === 'link' ? url : listText(rows, url)
     // Counted whether the browser copies it or shows it in the field below to be copied by hand.
-    track('saved_list_link_copied', { count: mine.length, method: kind })
+    sent('link')
     try {
-      await navigator.clipboard.writeText(value)
+      await navigator.clipboard.writeText(url)
       setBlocked(null)
-      setDone(kind)
+      setDone(true)
     } catch {
-      setDone(null)
-      setBlocked({ kind, value })
+      setDone(false)
+      setBlocked(url)
     }
   }
 
@@ -276,18 +322,20 @@ export function SavedList({ audience, games, all }: { audience: SavedAudience; g
               ) : (
                 rows.length > 0 && (
                   <div className="saved-foot">
-                    <button type="button" className="saved-primary" onClick={() => copy('link')}>
-                      <span aria-live="polite">{done === 'link' ? 'Link copied ✓' : 'Copy link to this list'}</span>
+                    <button type="button" className="saved-primary" onClick={share}>
+                      <ShareIcon />
+                      <span aria-live="polite">{done ? 'Link copied ✓' : 'Share list'}</span>
                     </button>
-                    <button type="button" className="saved-secondary" onClick={() => copy('text')}>
-                      <span aria-live="polite">{done === 'text' ? 'Copied ✓' : 'Copy as text'}</span>
-                    </button>
+                    {sheet === false && (
+                      <a className="saved-secondary" href={emailHref(linked, url)} onClick={() => sent('email')}>
+                        <MailIcon />
+                        <span>Email this list</span>
+                      </a>
+                    )}
                     {blocked && (
                       <label className="saved-field">
-                        <span className="saved-note">
-                          This browser did not allow copying. Select the {blocked.kind === 'link' ? 'link' : 'text'} below and copy it.
-                        </span>
-                        <textarea ref={fieldRef} readOnly rows={blocked.kind === 'link' ? 3 : 6} value={blocked.value} onFocus={(e) => e.currentTarget.select()} />
+                        <span className="saved-note">This browser did not allow copying. Select the link below and copy it.</span>
+                        <textarea ref={fieldRef} readOnly rows={3} value={blocked} onFocus={(e) => e.currentTarget.select()} />
                       </label>
                     )}
                     {rows.length > MAX_LINK && <p className="saved-note">The link holds the first {MAX_LINK} games.</p>}
