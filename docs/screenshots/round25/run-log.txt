@@ -1,0 +1,40 @@
+[computer parents] Share list visible: true, Email this list visible: true
+[computer parents] heights: Share list 48px, Email this list 48px
+[computer parents] email href (562 chars): mailto:?subject=3%20thinking%20games%20for%20you&body=Here%20are%203%20games%20I%20found%20on%20Thinking%20Games%3A%0D%0A%0D%0A%E2%80%A2%20Dominoes%3A%20Match%20dominoes%20and%20outsmart%20Alma's%20family%0D%0A%E2%80%A2%20Blockbuster%20Billy%3A%20Build%20equations%20to%20clear%20a%20path%20to%20treasure%0D%0A%E2%80%A2%20Reboot%20Rescue%3A%20Use%20number%20puzzles%20to%20repair%20circuits%0D%0A%0D%0ASee%20the%20list%20and%20open%20the%20games%3A%0D%0Ahttp%3A%2F%2Flocalhost%3A3100%2Fparents%3Flist%3Dgame-dominoes%2Cgame-blockbuster-billy%2Cgame-reboot-rescue
+[computer parents] clipboard: http://localhost:3100/parents?list=game-dominoes,game-blockbuster-billy,game-reboot-rescue
+[computer parents] Share list → [analytics debug] saved_list_link_copied {site_version: next, layout: games_first, count: 3, method: link} {"site_version":"next","layout":"games_first","count":3,"method":"link"}
+[computer parents] Share list events: 1
+[computer parents] navigator.share calls: 0
+[computer parents] Email this list → [analytics debug] saved_list_link_copied {site_version: next, layout: games_first, count: 3, method: email} {"site_version":"next","layout":"games_first","count":3,"method":"email"}
+[computer parents] Email this list events: 1; mailto clicked: 1
+[computer parents] Tab → "Share list" :focus-visible=true outline=solid 3px rgb(242, 115, 50)
+[computer parents] Tab → "Email this list" :focus-visible=true outline=solid 3px rgb(242, 115, 50)
+[computer parents] Tab → "Clear list" :focus-visible=true outline=solid 3px rgb(242, 115, 50)
+[computer parents] Tab order: × → Play ↗
+Dominoes on PBS KIDS (opens in new tab) → × → Play ↗
+Blockbuster Billy on PlayMath (opens in new tab) → × → Play ↗
+Reboot Rescue on PBS KIDS (opens in new tab) → × → Share list → Email this list → Clear list
+[computer teachers] Share list visible: true, Email this list visible: true
+[computer teachers] heights: Share list 48px, Email this list 48px
+[computer teachers] email href (563 chars): mailto:?subject=3%20thinking%20games%20for%20you&body=Here%20are%203%20games%20I%20found%20on%20Thinking%20Games%3A%0D%0A%0D%0A%E2%80%A2%20Dominoes%3A%20Match%20dominoes%20and%20outsmart%20Alma's%20family%0D%0A%E2%80%A2%20Blockbuster%20Billy%3A%20Build%20equations%20to%20clear%20a%20path%20to%20treasure%0D%0A%E2%80%A2%20Reboot%20Rescue%3A%20Use%20number%20puzzles%20to%20repair%20circuits%0D%0A%0D%0ASee%20the%20list%20and%20open%20the%20games%3A%0D%0Ahttp%3A%2F%2Flocalhost%3A3100%2Fteachers%3Flist%3Dgame-dominoes%2Cgame-blockbuster-billy%2Cgame-reboot-rescue
+[computer teachers] clipboard: http://localhost:3100/teachers?list=game-dominoes,game-blockbuster-billy,game-reboot-rescue
+[computer teachers] Share list → [analytics debug] saved_list_link_copied {site_version: next, layout: games_first, count: 3, method: link} {"site_version":"next","layout":"games_first","count":3,"method":"link"}
+[computer teachers] Share list events: 1
+[computer teachers] navigator.share calls: 0
+[computer teachers] Email this list → [analytics debug] saved_list_link_copied {site_version: next, layout: games_first, count: 3, method: email} {"site_version":"next","layout":"games_first","count":3,"method":"email"}
+[computer teachers] Email this list events: 1; mailto clicked: 1
+[computer teachers] Tab → "Share list" :focus-visible=true outline=solid 3px rgb(242, 115, 50)
+[computer teachers] Tab → "Email this list" :focus-visible=true outline=solid 3px rgb(242, 115, 50)
+[computer teachers] Tab → "Clear list" :focus-visible=true outline=solid 3px rgb(242, 115, 50)
+[computer teachers] Tab order: × → Open ↗
+Dominoes on PBS KIDS (opens in new tab) → × → Open ↗
+Blockbuster Billy on PlayMath (opens in new tab) → × → Open ↗
+Reboot Rescue on PBS KIDS (opens in new tab) → × → Share list → Email this list → Clear list
+[phone parents] coarse pointer: true; Email this list count: 0
+[phone parents] Share list → [analytics debug] saved_list_link_copied {site_version: next, layout: games_first, count: 3, method: share} {"site_version":"next","layout":"games_first","count":3,"method":"share"}
+[phone parents] Share list events: 1; share data: {"title":"Thinking Games list","text":"3 thinking games for you: Dominoes, Blockbuster Billy, Reboot Rescue","url":"http://localhost:3100/parents?list=game-dominoes,game-blockbuster-billy,game-reboot-rescue"}
+[phone parents] closed share sheet: events 0; share calls total 2; label "Share list"
+[phone teachers] coarse pointer: true; Email this list count: 0
+[phone teachers] Share list → [analytics debug] saved_list_link_copied {site_version: next, layout: games_first, count: 3, method: share} {"site_version":"next","layout":"games_first","count":3,"method":"share"}
+[phone teachers] Share list events: 1; share data: {"title":"Thinking Games list","text":"3 thinking games for you: Dominoes, Blockbuster Billy, Reboot Rescue","url":"http://localhost:3100/teachers?list=game-dominoes,game-blockbuster-billy,game-reboot-rescue"}
+[phone teachers] closed share sheet: events 0; share calls total 2; label "Share list"
