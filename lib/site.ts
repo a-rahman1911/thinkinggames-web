@@ -33,3 +33,6 @@ export function siteFromUrl(url?: string | null): string | null {
  * from the URL the card links to (pass the resolved URL, after the audience override). Null = no name known.
  */
 export const siteName = (g: { site?: string | null; url?: string | null }): string | null => g.site?.trim() || siteFromUrl(g.url)
+
+/** "Show the footer statement" in Site settings (round 27): on unless it is set to off, so an empty field changes nothing. */
+export const showsStatement = (settings?: { showMission?: boolean | null } | null): boolean => settings?.showMission !== false

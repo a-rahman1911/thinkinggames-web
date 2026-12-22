@@ -10,21 +10,19 @@ import type { IdeasForPage } from '../ideas/load'
 import { useSearchPerformed } from '../library-hooks'
 import type { SavedListData } from '../saved/load'
 import { SavedList } from '../saved/SavedList'
-import { useSaved } from '../saved/store'
 import { useMedia } from '../useMedia'
 import { MOMENT_PANEL, MomentTabs, tabId } from './MomentTabs'
-import { NudgeStatus, QuietCard } from './QuietCard'
+import { NudgeStatus } from './Nudge'
+import { QuietCard } from './QuietCard'
 import { QuietPanel, QuietRow } from './QuietFilters'
 import { QuietTop } from './QuietTop'
-import { notePicked, useVisit } from './visit'
+import { NO_CARDS, notePicked, useListVisit } from './visit'
 import { notePageLayout, track } from '@/lib/analytics'
 import { ABOVE_PHONE } from '@/lib/breakpoints'
 import { TEACHER_GROUPS, matchesSelection, sortGames, teacherMoments, type FacetKey, type Selection } from '@/lib/derive'
 import { challengeSlot } from '@/lib/page-layout'
-import { firstTab } from '@/lib/quiet'
-import type { AudienceGame, TeachersData } from '@/sanity/types'
-
-const NONE = new Map<string, AudienceGame>()
+import { cardKey, firstTab } from '@/lib/quiet'
+import type { TeachersData } from '@/sanity/types'
 
 /** The Teachers page in the quiet layout (round 26). The moments, filters and events are those of ../TeachersView.tsx. */
 export function QuietTeachers({ data, savedList, ideas }: { data: TeachersData; savedList?: SavedListData; ideas?: IdeasForPage }) {
@@ -48,16 +46,8 @@ export function QuietTeachers({ data, savedList, ideas }: { data: TeachersData; 
   const shown = useMemo(() => (q ? named : moment?.games || []).filter((g) => matchesSelection(g, groups, sel)), [q, named, moment, groups, sel])
   useSearchPerformed(query, q ? shown.length : 0)
 
-  const saved = useSaved()
-  const canSave = !!savedList && saved.available
-  const cardKey = (g: AudienceGame) => `${moment?._id}/${g._id}`
-  const nudgeable = useMemo(() => (canSave && !q ? new Map(shown.map((g) => [cardKey(g), g])) : NONE), [canSave, q, shown])
-  const visit = useVisit('teachers', nudgeable, saved.ids)
-  const nudged = visit.showing && !saved.ids.includes(visit.showing.game) ? nudgeable.get(visit.showing.card) : undefined
-  const listed = useMemo(() => {
-    const known = new Set([...allGames, ...(savedList?.games || [])].map((g) => g._id))
-    return saved.ids.filter((id) => known.has(id)).length
-  }, [allGames, savedList, saved.ids])
+  const nudgeable = useMemo(() => (q ? NO_CARDS : new Map(shown.map((g) => [cardKey(moment?._id, g), g]))), [q, shown, moment])
+  const { canSave, visit, nudged, listed } = useListVisit('teachers', allGames, savedList, nudgeable)
 
   // One choice per group. `results_count` is counted as in the other layouts: the search results while searching,
   // otherwise every game that is in a moment.
@@ -84,7 +74,7 @@ export function QuietTeachers({ data, savedList, ideas }: { data: TeachersData; 
       game={g}
       where={q ? { audience: 'teachers', surface: 'search', position: i + 1 } : { audience: 'teachers', surface: 'moment', moment: moment.title, position: i + 1 }}
       canSave={canSave}
-      card={q ? undefined : cardKey(g)}
+      card={q ? undefined : cardKey(moment?._id, g)}
       nudge={g === nudged}
     />
   ))
@@ -164,7 +154,7 @@ export function QuietTeachers({ data, savedList, ideas }: { data: TeachersData; 
       <NudgeStatus name={nudged?.name} />
       {ideas && <IdeaStrip heading={ideas.heading} cards={ideas.strip} allLink />}
       <BrandsPanel brands={data.brands} page="teachers" />
-      {savedList && <SavedList audience="teachers" games={allGames} all={savedList.games} quiet />}
+      {savedList && <SavedList audience="teachers" games={allGames} all={savedList.games} send />}
     </div>
   )
 }

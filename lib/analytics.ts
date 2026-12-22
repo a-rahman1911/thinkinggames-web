@@ -16,6 +16,7 @@
 // Round 23: every event sent from the Parents page (and `/`) or the Teachers page carries `layout` (lib/page-layout.ts),
 // and the first time in a visit that a visitor there opens a game, saves one, clicks a brand or a Challenge button,
 // `parent_engaged` or `teacher_engaged` follows (once per persona per visit, `engagedEvent` and `engagedOnce`).
+// Round 27: with the steps on in "Games first", events from that page also carry `steps: true` (`stepsAt`).
 
 import type { AdIds } from './ad-ids.ts'
 import { ENGAGED, adsPageShown, adsTrack, isAdStorageName, startAds, stopAds } from './ads.ts'
@@ -356,18 +357,30 @@ const onStart = new Set<() => void>()
 // first event: PostHog counts the page view of a move between pages once the new page has rendered. Each event then
 // gets the layout of the page it is sent from (`layoutAt`): from PostHog's `before_send` (so page views, clicks and
 // surveys have it too) and in the review mode's console. Not stored anywhere: on any other page it is absent.
+// Round 27: `steps` goes the same way.
 const pageLayouts: Partial<Record<Audience, LayoutProp>> = {}
+const pageSteps: Partial<Record<Audience, boolean>> = {}
 
-/** Called by components/ParentsView.tsx and TeachersView.tsx as they render. Does nothing on the server. */
-export function notePageLayout(audience: Audience, layout: PageLayout): void {
+/**
+ * Called by components/ParentsView.tsx and TeachersView.tsx as they render. Does nothing on the server.
+ * `steps`: "Games first" is showing the three steps.
+ */
+export function notePageLayout(audience: Audience, layout: PageLayout, steps = false): void {
   if (typeof window === 'undefined') return
   pageLayouts[audience] = layoutProp(layout)
+  pageSteps[audience] = steps
 }
 
 /** The `layout` an event sent from `pathname` carries, or undefined on any page but Parents (and `/`) and Teachers. */
 export function layoutAt(pathname: string | null | undefined): LayoutProp | undefined {
   const audience = pageAudience(pathname)
   return audience ? pageLayouts[audience] : undefined
+}
+
+/** The `steps` an event sent from `pathname` carries: true on a "Games first" page showing the steps, otherwise undefined. */
+export function stepsAt(pathname: string | null | undefined): true | undefined {
+  const audience = pageAudience(pathname)
+  return (audience && pageSteps[audience]) || undefined
 }
 
 export const isTracking = () => sink !== null
@@ -544,7 +557,7 @@ export type OutgoingEvent = { event: string; properties: Record<string, unknown>
  * - One $pageview per page. Choosing "parent" in the welcome pop-up changes the address from / to /parents without
  *   showing another page, and PostHog would count that as a second view. A page that replaces the address is the same
  *   page (dropped); a move to another page adds to the history and is still counted.
- * - Round 23: every event from the Parents page (and /) or the Teachers page gets the page's `layout`, page views and
+ * - Round 23 (`steps` since round 27): every event from the Parents page (and /) or the Teachers page gets the page's `layout`, page views and
  *   PostHog's own events included (an event that already carries one keeps it). It goes with each event and is never
  *   kept as a super property, so it is absent on other pages. The page is the event's own `$pathname`.
  */
@@ -552,9 +565,11 @@ export function beforeSend<E extends OutgoingEvent>(event: E | null): E | null {
   if (!event) return null
   const props = event.properties
   if (event.event === '$pageview' && props?.navigation_type === 'replaceState') return null
-  if (props && props.layout === undefined) {
-    const layout = layoutAt(typeof props.$pathname === 'string' ? props.$pathname : window.location.pathname)
-    if (layout) props.layout = layout
+  if (props) {
+    const path = typeof props.$pathname === 'string' ? props.$pathname : window.location.pathname
+    const layout = layoutAt(path)
+    if (layout && props.layout === undefined) props.layout = layout
+    if (stepsAt(path)) props.steps = true
   }
   return event
 }
@@ -626,7 +641,7 @@ function consoleSink(): Sink {
   let supers: Sent = superProps(document.cookie)
   // Round 23: with the page's `layout` on the Parents page (and /) and the Teachers page, as PostHog's `before_send` adds it.
   const log = (name: string, props: Sent, note = '') =>
-    console.log(`[analytics debug] ${name}${note}`, { ...supers, ...clean({ layout: layoutAt(window.location.pathname) }), ...props })
+    console.log(`[analytics debug] ${name}${note}`, { ...supers, ...clean({ layout: layoutAt(window.location.pathname), steps: stepsAt(window.location.pathname) }), ...props })
   let lastPath: string | null = null
   const self: Sink = {
     keep: 'page',

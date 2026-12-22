@@ -26,7 +26,7 @@ export type Challenge = {
 
 type Hero = { headline?: string; highlight?: string; subline?: string; seo?: Seo }
 
-export type Settings = { missionLabel?: string; mission?: string; missionHighlight?: string; footerLinks?: Link[] } | null
+export type Settings = { missionLabel?: string; mission?: string; missionHighlight?: string; showMission?: boolean | null; footerLinks?: Link[] } | null
 
 /** The welcome pop-up on `/` (the "homePage" document). */
 export type WelcomePopup = {
@@ -48,11 +48,14 @@ export type TeachersPage =
       defaultOpen?: number
       /** Round 23: "Page layout". `classic` (or empty), `gamesFirst` or `quiet`; lib/page-layout.ts reads it. */
       layout?: string
+      /** Round 27: the switches of `gamesFirst` (showsSteps, showsNudge). */
+      showSteps?: boolean
+      showNudge?: boolean
     })
   | null
 
-/** `layout` (round 23): "Page layout", `classic` (or empty), `gamesFirst` or `quiet`; lib/page-layout.ts reads it. */
-export type ParentsPage = (Hero & QuietFields & { challenge?: Challenge; searchPlaceholder?: string; emptyText?: string; layout?: string }) | null
+/** `layout` (round 23): "Page layout", `classic` (or empty), `gamesFirst` or `quiet`; `showSteps` and `showNudge` (round 27) are switches of `gamesFirst`. lib/page-layout.ts reads them. */
+export type ParentsPage = (Hero & QuietFields & { challenge?: Challenge; searchPlaceholder?: string; emptyText?: string; layout?: string; showSteps?: boolean; showNudge?: boolean }) | null
 
 export type Moment = { _id: string; title: string; blurb?: string; games?: Game[] | null }
 

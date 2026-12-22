@@ -6,6 +6,7 @@ import {
   NEW_VISIT,
   QUIET_DEFAULTS,
   TAB_FIT,
+  cardKey,
   cardLine,
   firstTab,
   parseVisit,
@@ -146,6 +147,22 @@ test('nudge: a card that is not on the page waits for the next return', () => {
   const v = visitBack(away(NEW_VISIT), nothing, nothing)
   assert.equal(v.showing, null)
   assert.ok(visitBack(v, everywhere, nothing).showing)
+})
+
+test('nudge: a game in several moments shows it only on the card it was opened from', () => {
+  const g = { _id: 'g1' }
+  const v = visitBack(visitLeft(visitOpened(NEW_VISIT, g._id, cardKey('m2', g))), everywhere, nothing)
+  assert.equal(v.showing?.card, cardKey('m2', g))
+  assert.notEqual(v.showing?.card, cardKey('m1', g))
+  // Only the other moment is open: it waits.
+  const m1 = new Set([cardKey('m1', g)])
+  assert.equal(visitBack(visitLeft(visitOpened(NEW_VISIT, g._id, cardKey('m2', g))), (c) => m1.has(c), nothing).showing, null)
+})
+
+test('visit storage: the steps without the nudge (round 27) store nothing about the nudge', () => {
+  const v = visitLeft(visitPicked(visitOpened(NEW_VISIT, 'g1', null)))
+  assert.deepEqual(JSON.parse(visitValue(v)), { opened: true, picked: true })
+  assert.deepEqual(parseVisit(visitValue(v)), v)
 })
 
 test('nudge: once per visit', () => {

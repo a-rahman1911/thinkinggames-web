@@ -63,10 +63,11 @@ const MailIcon = () => (
  * Round 25: the footer of "mine" has "Share list" and, on computers, "Email this list" (it was "Copy link to this
  * list" and "Copy as text").
  *
- * Round 26, `quiet` (the quiet layout): the tray also has "Send to yourself", which is the drawer's share sheet where
- * there is one and its email everywhere else. On phones the count is the button that opens the drawer.
+ * Round 26, `send` (the quiet layout, and since round 27 "Games first" with the steps on): the tray also has "Send to
+ * yourself", which is the drawer's share sheet where there is one and its email everywhere else. On phones the count is
+ * the button that opens the drawer.
  */
-export function SavedList({ audience, games, all, quiet = false }: { audience: SavedAudience; games: SavedGame[]; all: SavedGame[]; quiet?: boolean }) {
+export function SavedList({ audience, games, all, send = false }: { audience: SavedAudience; games: SavedGame[]; all: SavedGame[]; send?: boolean }) {
   const { ids, available } = useSaved()
   // The page's own values win over the shared ones.
   const byId = useMemo(() => new Map([...all, ...games].map((g) => [g._id, g])), [all, games])
@@ -79,7 +80,7 @@ export function SavedList({ audience, games, all, quiet = false }: { audience: S
   const [done, setDone] = useState(false)
   const [blocked, setBlocked] = useState<string | null>(null)
   // Share sheet or not, decided in the browser each time the drawer opens, so both buttons agree. Null until then.
-  // (Quiet layout: also when the page loads, for the tray.)
+  // (With `send`: also when the page loads, for the tray.)
   const [sheet, setSheet] = useState<boolean | null>(null)
   const [announce, setAnnounce] = useState('')
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -133,8 +134,8 @@ export function SavedList({ audience, games, all, quiet = false }: { audience: S
   // Before the drawer is painted, so "Email this list" does not flash on phones. The drawer only renders in the
   // browser (it opens on a click or from the address), so the server never has to guess.
   useLayoutEffect(() => {
-    if (open || quiet) setSheet(hasShareSheet())
-  }, [open, quiet])
+    if (open || send) setSheet(hasShareSheet())
+  }, [open, send])
   const wide = useMedia(ABOVE_PHONE, true)
   useEffect(() => {
     if (!open) return
@@ -263,29 +264,29 @@ export function SavedList({ audience, games, all, quiet = false }: { audience: S
       </div>
 
       {count > 0 && !open && (
-        <div className={quiet ? 'saved-tray saved-tray-quiet' : 'saved-tray'}>
+        <div className={send ? 'saved-tray saved-tray-quiet' : 'saved-tray'}>
           <div>
-            {quiet && !wide ? (
+            {send && !wide ? (
               <button ref={trayRef} type="button" className="saved-count" aria-haspopup="dialog" onClick={view}>
                 {countLabel(count)} on your list
               </button>
             ) : (
               <span>{countLabel(count)} on your list</span>
             )}
-            {quiet && sheet === true && (
+            {send && sheet === true && (
               <button type="button" className="saved-send" onClick={share}>
                 <ShareIcon />
                 <span aria-live="polite">{done ? 'Link copied ✓' : 'Send to yourself'}</span>
               </button>
             )}
-            {quiet && sheet === false && (
+            {send && sheet === false && (
               <a className="saved-send" href={emailHref(linked, url)} onClick={() => sent('email')}>
                 <ShareIcon />
                 <span>Send to yourself</span>
               </a>
             )}
-            {(!quiet || wide) && (
-              <button ref={trayRef} type="button" className={quiet ? 'saved-view' : undefined} aria-haspopup="dialog" onClick={view}>
+            {(!send || wide) && (
+              <button ref={trayRef} type="button" className={send ? 'saved-view' : undefined} aria-haspopup="dialog" onClick={view}>
                 View list
               </button>
             )}

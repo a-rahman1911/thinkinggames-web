@@ -389,3 +389,31 @@ test('quiet layout (round 26): nudge_shown is PostHog only and not engaging; eve
   const engaged = lines.find((l) => l.head.includes('parent_engaged'))
   assert.deepEqual(engaged?.props, { action: 'game_saved', persona: 'parent', layout: 'quiet', content_name: 'All Ten', site_version: 'next' })
 })
+
+test('steps on in games first (round 27): `steps: true` beside `layout` on every event of that page, and nowhere else', () => {
+  a.notePageLayout('parents', 'gamesFirst', true)
+  a.notePageLayout('teachers', 'gamesFirst')
+  a.startAnalytics('debug')
+  act.open('parents')
+  go('/teachers')
+  a.track('moment_opened', { moment: 'Early finishers', position: 2 })
+  go('/privacy')
+  a.track('persona_selected', { persona: 'parent' })
+  const ph = lines.filter((l) => l.head.startsWith('[analytics debug]')).map((l) => [l.head.split(' ')[2], l.props!.layout, l.props!.steps, 'steps' in l.props!])
+  assert.deepEqual(ph, [
+    ['card_clicked', 'games_first', true, true],
+    ['parent_engaged', 'games_first', true, true],
+    ['moment_opened', 'games_first', undefined, false],
+    ['persona_selected', undefined, undefined, false],
+  ])
+  // Not in what Google and Meta get.
+  assert.ok(lines.filter((l) => !l.head.startsWith('[analytics debug]')).every((l) => !('steps' in (l.props || {}))))
+  const ev = (event: string, properties: Record<string, unknown>) => a.beforeSend({ event, properties })!.properties
+  assert.equal(ev('$pageview', { $pathname: '/' }).steps, true)
+  assert.equal(ev('parent_engaged', { $pathname: '/parents', layout: 'games_first' }).steps, true)
+  assert.equal('steps' in ev('$pageview', { $pathname: '/teachers' }), false)
+  assert.equal('steps' in ev('$pageview', { $pathname: '/ideas' }), false)
+  // The page says it again without the steps.
+  a.notePageLayout('parents', 'gamesFirst')
+  assert.equal('steps' in ev('$pageview', { $pathname: '/parents' }), false)
+})

@@ -66,10 +66,11 @@ export function Skills({ skills }: { skills?: { title: string }[] | null }) {
 /**
  * A game as the Parents library shows it. The library and the Game block of an Ideas article both render
  * this one component, so the two cannot drift apart. `save` is the library's Save button, when it has one.
- * `where` is the card's place, for the `card_clicked` event.
+ * `where` is the card's place, for the `card_clicked` event. `card` and `nudge` (round 27) are for the nudge in "Games
+ * first": the card's key (lib/quiet.ts), and the nudge itself while this card shows it.
  */
-export function ParentGameCard({ game: g, save, where }: { game: AudienceGame; save?: React.ReactNode; where: CardWhere }) {
-  const play = <GameLink game={g} className="btn-play" label="Play" where={where} />
+export function ParentGameCard({ game: g, save, where, card, nudge }: { game: AudienceGame; save?: React.ReactNode; where: CardWhere; card?: string; nudge?: React.ReactNode }) {
+  const play = <GameLink game={g} className="btn-play" label="Play" where={where} card={card} />
   return (
     <article className="card">
       <div className="card-top">
@@ -81,6 +82,7 @@ export function ParentGameCard({ game: g, save, where }: { game: AudienceGame; s
           <Skills skills={g.skills} />
         </div>
       </div>
+      {nudge}
       <div className="card-foot">
         <div className="tags">
           <Badges badges={badges(g)} />
@@ -101,10 +103,24 @@ export function ParentGameCard({ game: g, save, where }: { game: AudienceGame; s
 /**
  * A game as the Teachers page shows it, in a moment and in search results. Also the Game block of an
  * Ideas article for teachers. `meta` is the "Good for …" line of a search result; `save` is the page's Save
- * button, when it has one.
+ * button, when it has one. `card` and `nudge` as on the Parents card.
  */
-export function TeacherGameRow({ game, meta, save, where }: { game: AudienceGame; meta?: string; save?: React.ReactNode; where: CardWhere }) {
-  const open = <GameLink game={game} className="btn-open" label="Open game" where={where} />
+export function TeacherGameRow({
+  game,
+  meta,
+  save,
+  where,
+  card,
+  nudge,
+}: {
+  game: AudienceGame
+  meta?: string
+  save?: React.ReactNode
+  where: CardWhere
+  card?: string
+  nudge?: React.ReactNode
+}) {
+  const open = <GameLink game={game} className="btn-open" label="Open game" where={where} card={card} />
   return (
     <article className="row">
       <div className="row-top">
@@ -117,6 +133,7 @@ export function TeacherGameRow({ game, meta, save, where }: { game: AudienceGame
           <Skills skills={game.skills} />
         </div>
       </div>
+      {nudge}
       <div className="row-foot">
         <div className="row-badges">
           <Badges badges={badges(game)} />

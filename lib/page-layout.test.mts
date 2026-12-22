@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CHALLENGE_AFTER, PAGE_LAYOUTS, challengeSlot, layoutProp, pageAudience, pageLayout } from './page-layout.ts'
+import { CHALLENGE_AFTER, PAGE_LAYOUTS, challengeSlot, layoutProp, pageAudience, pageLayout, showsNudge, showsSteps, usesStepTexts } from './page-layout.ts'
 import { engagedEvent, engagedOnce, engagedValue, parseEngaged } from './analytics.ts'
 
 test('pageLayout: empty, unset or anything Studio does not offer is classic', () => {
@@ -25,6 +25,33 @@ test('layoutProp: what events carry', () => {
   assert.equal(layoutProp('gamesFirst'), 'games_first')
   assert.equal(layoutProp('quiet'), 'quiet')
   assert.equal(layoutProp(pageLayout(undefined)), 'classic')
+})
+
+test('round 27, the steps and the nudge in games first: off when empty or off, on when on, each on its own', () => {
+  for (const off of [undefined, null, false, 'true', 1]) {
+    assert.equal(showsSteps({ layout: 'gamesFirst', showSteps: off }), false, String(off))
+    assert.equal(showsNudge({ layout: 'gamesFirst', showNudge: off }), false, String(off))
+  }
+  for (const [showSteps, showNudge] of [[true, false], [false, true], [true, true], [true, undefined], [undefined, true]]) {
+    const page = { layout: 'gamesFirst', showSteps, showNudge }
+    assert.equal(showsSteps(page), showSteps === true)
+    assert.equal(showsNudge(page), showNudge === true)
+  }
+})
+
+test('round 27: the switches do nothing in the other layouts, or without a page', () => {
+  for (const layout of ['classic', 'quiet', undefined, null, '']) {
+    assert.equal(showsSteps({ layout, showSteps: true }), false, String(layout))
+    assert.equal(showsNudge({ layout, showNudge: true }), false, String(layout))
+  }
+  for (const page of [null, undefined]) assert.deepEqual([showsSteps(page), showsNudge(page), usesStepTexts(page)], [false, false, false])
+})
+
+test('round 27: Studio shows the step texts in quiet, and in games first with the steps on', () => {
+  assert.equal(usesStepTexts({ layout: 'quiet' }), true)
+  assert.equal(usesStepTexts({ layout: 'gamesFirst', showSteps: true }), true)
+  assert.equal(usesStepTexts({ layout: 'gamesFirst', showNudge: true }), false)
+  assert.equal(usesStepTexts({ layout: 'classic', showSteps: true }), false)
 })
 
 test('pageAudience: / and /parents are the Parents page, /teachers the Teachers page; nothing else is either', () => {

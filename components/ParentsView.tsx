@@ -11,7 +11,11 @@ import { SaveButton } from './saved/SaveButton'
 import { SavedList } from './saved/SavedList'
 import { IdeaStrip } from './ideas/IdeaStrip'
 import { useFilterPanel, useKeepBar } from './library-hooks'
+import { Nudge, NudgeStatus } from './quiet/Nudge'
 import { QuietParents } from './quiet/QuietParents'
+import { Steps } from './quiet/Steps'
+import { NO_CARDS, useListVisit } from './quiet/visit'
+import { canKeepList } from './saved/store'
 import { useMedia } from './useMedia'
 import type { IdeasForPage } from './ideas/load'
 import type { SavedListData } from './saved/load'
@@ -29,7 +33,8 @@ import {
   type FacetKey,
   type Selection,
 } from '@/lib/derive'
-import { challengeSlot, pageLayout } from '@/lib/page-layout'
+import { challengeSlot, pageLayout, showsNudge, showsSteps } from '@/lib/page-layout'
+import { cardKey } from '@/lib/quiet'
 import type { AudienceGame, ParentsData } from '@/sanity/types'
 
 type Props = { data: ParentsData; savedList?: SavedListData; ideas?: IdeasForPage }
@@ -45,7 +50,11 @@ function Library({ data, savedList, ideas }: Props) {
   // list. Events sent from this page carry it as `layout` (lib/analytics.ts), so it is noted before any of them.
   const layout = pageLayout(page?.layout)
   const gamesFirst = layout === 'gamesFirst'
-  notePageLayout('parents', layout)
+  // Round 27: the steps and the nudge in "Games first", each with its own switch. Without a saved list there is neither.
+  // A browser that cannot keep a list gets the subline back once the page hydrates; its events never say `steps`.
+  const stepsOn = !!savedList && showsSteps(page)
+  const nudgeOn = !!savedList && showsNudge(page)
+  notePageLayout('parents', layout, stepsOn && canKeepList())
   const space = 'clamp(24px,3vw,32px)'
   // Games first: the Challenge card comes after the 6th game from 641px, after the 4th up to 640px (lib/page-layout.ts).
   // The server renders it after the 6th; on a phone it moves up as the page hydrates, far below the first screen.
@@ -105,7 +114,7 @@ function Library({ data, savedList, ideas }: Props) {
   useFilterPanel(panelOpen, () => setPanelOpen(false), panelRef, toggleRef, SIDEBAR)
 
   // The search box narrows everything, counts included. Within the filters: OR within a group, AND across groups.
-  const named = q ? games.filter((g: AudienceGame) => g.name.toLowerCase().includes(q)) : games
+  const named = useMemo(() => (q ? games.filter((g: AudienceGame) => g.name.toLowerCase().includes(q)) : games), [games, q])
 
   // Ticking or unticking an option (in the panel, or the × of its chip) is the `filter_applied` event (round 14).
   // `results_count` is the games shown after the change.
@@ -125,7 +134,10 @@ function Library({ data, savedList, ideas }: Props) {
     })
   }
 
-  const results = named.filter((g) => matchesSelection(g, groups, sel))
+  const results = useMemo(() => named.filter((g) => matchesSelection(g, groups, sel)), [named, groups, sel])
+  const nudgeable = useMemo(() => (!nudgeOn ? null : q ? NO_CARDS : new Map(results.map((g) => [cardKey('parents', g), g]))), [nudgeOn, q, results])
+  const { canSave, visit, nudged, listed } = useListVisit('parents', games, savedList, nudgeable, stepsOn || nudgeOn)
+  const steps = stepsOn && canSave
   const active = groups.flatMap((gr) =>
     (sel[gr.key] || []).map((value) => ({
       group: gr.key,
@@ -142,7 +154,9 @@ function Library({ data, savedList, ideas }: Props) {
       key={g._id}
       game={g}
       where={{ audience: 'parents', surface: 'library', position: i + 1 }}
-      save={savedList ? <SaveButton game={g} where={{ audience: 'parents', surface: 'library' }} /> : undefined}
+      save={savedList ? <SaveButton game={g} where={{ audience: 'parents', surface: 'library' }} nudge={g === nudged} /> : undefined}
+      card={nudgeOn && !q ? cardKey('parents', g) : undefined}
+      nudge={g === nudged ? <Nudge /> : undefined}
     />
   ))
   const slot = gamesFirst && showChallenge(page?.challenge) ? challengeSlot(results.length, wide, !!q) : null
@@ -161,7 +175,7 @@ function Library({ data, savedList, ideas }: Props) {
         <h1>
           <Highlight text={page?.headline} highlight={page?.highlight} />
         </h1>
-        {page?.subline && <p>{page.subline}</p>}
+        {steps ? <Steps audience="parents" page={page} visit={visit} listed={listed} /> : page?.subline && <p>{page.subline}</p>}
       </section>
 
       {!gamesFirst && (
@@ -311,9 +325,10 @@ function Library({ data, savedList, ideas }: Props) {
           <BackToTop />
         </div>
       </main>
+      {nudgeOn && <NudgeStatus name={nudged?.name} />}
       {ideas && <IdeaStrip heading={ideas.heading} cards={ideas.strip} allLink />}
       <BrandsPanel brands={data.brands} page="parents" />
-      {savedList && <SavedList audience="parents" games={games} all={savedList.games} />}
+      {savedList && <SavedList audience="parents" games={games} all={savedList.games} send={steps} />}
     </div>
   )
 }
