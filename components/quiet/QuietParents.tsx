@@ -1,26 +1,20 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { BackToTop } from '../BackToTop'
-import { BrandsPanel } from '../BrandsPanel'
-import { ChallengeCard, showChallenge } from '../ChallengeBanner'
-import { Header } from '../Header'
-import { IdeaStrip } from '../ideas/IdeaStrip'
 import type { IdeasForPage } from '../ideas/load'
 import { useKeepBar } from '../library-hooks'
 import type { SavedListData } from '../saved/load'
-import { SavedList } from '../saved/SavedList'
 import { useMedia } from '../useMedia'
-import { NudgeStatus } from './Nudge'
-import { QuietCard } from './QuietCard'
-import { QuietPanel, QuietRow } from './QuietFilters'
+import { CountLine } from './CountLine'
+import { NoMatches } from './NoMatches'
+import { QuietCards } from './QuietCards'
+import { QuietPanel, QuietRow, ticked } from './QuietFilters'
+import { QuietPage } from './QuietPage'
 import { QuietTop } from './QuietTop'
-import { NO_CARDS, useListVisit } from './visit'
-import { notePageLayout, track } from '@/lib/analytics'
+import { useParentsGames } from './useParentsGames'
+import { notePageLayout } from '@/lib/analytics'
 import { ABOVE_PHONE } from '@/lib/breakpoints'
-import { matchesSelection, optionCount, parentGroups, parentsLibrary, type FacetKey, type Selection } from '@/lib/derive'
-import { challengeSlot } from '@/lib/page-layout'
-import { cardKey } from '@/lib/quiet'
 import type { ParentsData } from '@/sanity/types'
 
 /** The Parents page in the quiet layout (round 26). The games, filters, counts and events are the library's (../ParentsView.tsx). */
@@ -28,63 +22,14 @@ export function QuietParents({ data, savedList, ideas }: { data: ParentsData; sa
   const { page } = data
   notePageLayout('parents', 'quiet')
   const wide = useMedia(ABOVE_PHONE, true)
-  const games = useMemo(() => parentsLibrary(data.games), [data.games])
-  const groups = useMemo(() => parentGroups(data.skills || [], games), [data.skills, games])
-  const [sel, setSel] = useState<Selection>({})
-  const [query, setQuery] = useState('')
   const [panelOpen, setPanelOpen] = useState(false)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const beforeChange = useKeepBar(() => barRef.current)
-
-  const q = query.trim().toLowerCase()
-  const named = useMemo(() => (q ? games.filter((g) => g.name.toLowerCase().includes(q)) : games), [games, q])
-  const results = useMemo(() => named.filter((g) => matchesSelection(g, groups, sel)), [named, groups, sel])
-
-  const nudgeable = useMemo(() => (q ? NO_CARDS : new Map(results.map((g) => [cardKey('parents', g), g]))), [q, results])
-  const { canSave, visit, nudged, listed } = useListVisit('parents', games, savedList, nudgeable)
-
-  const toggle = (group: FacetKey, value: string) => {
-    beforeChange()
-    const cur = sel[group] || []
-    const selected = !cur.includes(value)
-    const next = { ...sel, [group]: selected ? [...cur, value] : cur.filter((x) => x !== value) }
-    setSel(next)
-    const gr = groups.find((g) => g.key === group)
-    track('filter_applied', {
-      page: 'parents',
-      group: gr?.label,
-      value: gr?.options.find((o) => o.value === value)?.label,
-      selected,
-      results_count: named.filter((g) => matchesSelection(g, groups, next)).length,
-    })
-  }
-  const clearAll = () => {
-    beforeChange()
-    setSel({})
-    setQuery('')
-  }
-  const active = groups.flatMap((gr) =>
-    (sel[gr.key] || []).map((value) => ({ group: gr.key, value, label: gr.options.find((o) => o.value === value)?.label || '' })),
-  )
-  const filters = { groups, sel, toggle, count: (group: FacetKey, value: string) => optionCount(named, groups, sel, group, value) }
-
-  const cards = results.map((g, i) => (
-    <QuietCard
-      key={g._id}
-      game={g}
-      where={{ audience: 'parents', surface: 'library', position: i + 1 }}
-      canSave={canSave}
-      card={q ? undefined : cardKey('parents', g)}
-      nudge={g === nudged}
-    />
-  ))
-  const slot = showChallenge(page?.challenge) ? challengeSlot(results.length, wide, !!q) : null
-  if (slot !== null && page?.challenge) cards.splice(slot, 0, <ChallengeCard key="challenge" data={page.challenge} audience="parents" />)
+  const { canSave, visit, nudged, listed, games, results, q, query, onQuery, filters, clearAll } = useParentsGames(data, savedList, beforeChange)
 
   return (
-    <div className="quiet" style={{ '--accent': 'var(--parent)', '--accent-light': 'var(--parent-light)' } as React.CSSProperties}>
-      <Header current="parents" ideasLabel={ideas?.navLabel} quiet />
+    <QuietPage audience="parents" ideas={ideas} brands={data.brands} savedList={savedList} games={games} nudged={nudged}>
       <QuietTop audience="parents" page={page} steps={canSave} visit={visit} listed={listed} />
 
       <main className="wrap q-main">
@@ -93,7 +38,7 @@ export function QuietParents({ data, savedList, ideas }: { data: ParentsData; sa
           open={panelOpen}
           close={() => setPanelOpen(false)}
           toggleRef={toggleRef}
-          clear={active.length || q ? clearAll : undefined}
+          clear={ticked(filters) || q ? clearAll : undefined}
           results={results.length}
         />
         <div className="results to-top-area">
@@ -101,49 +46,34 @@ export function QuietParents({ data, savedList, ideas }: { data: ParentsData; sa
             <QuietRow
               {...filters}
               query={query}
-              onQuery={(v) => {
-                beforeChange()
-                setQuery(v)
-              }}
+              onQuery={onQuery}
               placeholder={wide ? page?.searchPlaceholder || 'Search games by name' : 'Search games'}
               panelOpen={panelOpen}
               openPanel={() => setPanelOpen(true)}
               toggleRef={toggleRef}
             />
           </div>
-          <div className="chips" aria-live="polite">
-            <strong>{results.length === 1 ? '1 game' : `${results.length} games`}</strong>
-            {active.map((c) => (
-              <button key={c.value} type="button" className="chip" onClick={() => toggle(c.group, c.value)} aria-label={`Remove ${c.label}`}>
-                {c.label} <span aria-hidden="true">×</span>
-              </button>
-            ))}
-            {active.length > 0 && (
-              <button type="button" className="link-btn" onClick={clearAll}>
-                Clear all
-              </button>
-            )}
-          </div>
+          <CountLine {...filters} count={results.length} clear={clearAll} />
 
           <h2 className="sr-only">Games</h2>
           {results.length ? (
-            <div className="cards">{cards}</div>
+            <QuietCards
+              games={results}
+              where={{ audience: 'parents', surface: 'library' }}
+              place="parents"
+              searching={!!q}
+              canSave={canSave}
+              nudged={nudged}
+              challenge={page?.challenge}
+              audience="parents"
+              wide={wide}
+            />
           ) : (
-            <div className="empty panel">
-              <img src="/brand/mascot-parent.svg" alt="" width={72} style={{ transform: 'rotate(-8deg)' }} />
-              <p style={{ fontSize: 19, fontWeight: 800 }}>{page?.emptyText || 'Nothing matches all of those.'}</p>
-              <button type="button" className="btn-clear" onClick={clearAll}>
-                Clear filters
-              </button>
-            </div>
+            <NoMatches text={page?.emptyText} clear={clearAll} />
           )}
           <BackToTop />
         </div>
       </main>
-      <NudgeStatus name={nudged?.name} />
-      {ideas && <IdeaStrip heading={ideas.heading} cards={ideas.strip} allLink />}
-      <BrandsPanel brands={data.brands} page="parents" />
-      {savedList && <SavedList audience="parents" games={games} all={savedList.games} send />}
-    </div>
+    </QuietPage>
   )
 }
