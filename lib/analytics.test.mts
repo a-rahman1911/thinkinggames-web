@@ -18,6 +18,7 @@ import {
   gamesOpenedValue,
   isProductionHost,
   isTracking,
+  nudgeShown,
   parseGamesOpened,
   personaFromCookies,
   searchQuery,
@@ -278,6 +279,17 @@ test('gameSaved', () => {
     persona: 'teacher',
     surface: 'search',
   })
+})
+
+test('gameSaved from the nudge (round 26): `from` is there only then, and nothing else changes', () => {
+  const where = { audience: 'parents', surface: 'library', position: 1 } as const
+  assert.deepEqual(gameSaved(game, where, 'nudge'), { ...gameSaved(game, where), from: 'nudge' })
+  assert.equal('from' in gameSaved(game, where), false)
+})
+
+test('nudgeShown (round 26): the persona and the game, nothing else', () => {
+  assert.deepEqual(nudgeShown(game, 'parents'), { persona: 'parent', game: 'Down the Tubes' })
+  assert.deepEqual(nudgeShown(game, 'teachers'), { persona: 'teacher', game: 'Down the Tubes' })
 })
 
 test('searchQuery: trimmed, lower case, 60 characters at most, and nothing under 2 characters', () => {

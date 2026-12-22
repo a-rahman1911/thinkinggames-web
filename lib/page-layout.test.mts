@@ -8,19 +8,22 @@ import { engagedEvent, engagedOnce, engagedValue, parseEngaged } from './analyti
 
 test('pageLayout: empty, unset or anything Studio does not offer is classic', () => {
   assert.equal(pageLayout('gamesFirst'), 'gamesFirst')
-  for (const v of [undefined, null, '', 'classic', 'games_first', 'GamesFirst', ' gamesFirst', 1, true]) assert.equal(pageLayout(v), 'classic', String(v))
+  assert.equal(pageLayout('quiet'), 'quiet')
+  for (const v of [undefined, null, '', 'classic', 'games_first', 'GamesFirst', ' gamesFirst', 'Quiet', 'quiet ', 'quietLine', 1, true]) assert.equal(pageLayout(v), 'classic', String(v))
 })
 
-test('the two options as Studio lists them, classic first', () => {
+test('the three options as Studio lists them, classic first', () => {
   assert.deepEqual(PAGE_LAYOUTS, [
     { value: 'classic', title: 'Challenge band above the games (as now)' },
     { value: 'gamesFirst', title: 'Games first: the challenge inside the list' },
+    { value: 'quiet', title: 'Quiet line: one-line top, steps, games straight away' },
   ])
 })
 
 test('layoutProp: what events carry', () => {
   assert.equal(layoutProp('classic'), 'classic')
   assert.equal(layoutProp('gamesFirst'), 'games_first')
+  assert.equal(layoutProp('quiet'), 'quiet')
   assert.equal(layoutProp(pageLayout(undefined)), 'classic')
 })
 
@@ -81,7 +84,7 @@ test('engagedEvent: each of the four actions, with its persona and content_name'
 })
 
 test('engagedEvent: any other event, or an action with no persona, makes none', () => {
-  for (const name of ['filter_applied', 'search_performed', 'moment_opened', 'second_game_opened', 'parent_engaged', '$pageview', 'constructor', 'toString'])
+  for (const name of ['nudge_shown', 'filter_applied', 'search_performed', 'moment_opened', 'second_game_opened', 'parent_engaged', '$pageview', 'constructor', 'toString'])
     assert.equal(engagedEvent(name, { persona: 'parent', page: 'parents', game: 'X' }, 'classic'), null, name)
   assert.equal(engagedEvent('card_clicked', { game: 'X' }, 'classic'), null)
   assert.equal(engagedEvent('card_clicked', { game: 'X', persona: 'student' }, 'classic'), null)

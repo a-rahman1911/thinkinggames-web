@@ -375,3 +375,17 @@ test('layoutAt: only once the page has said its layout; notePageLayout does noth
   ;(globalThis as { window?: unknown }).window = saved
   assert.equal(a.layoutAt('/teachers'), undefined)
 })
+
+test('quiet layout (round 26): nudge_shown is PostHog only and not engaging; events carry layout quiet; a save from the nudge engages', () => {
+  a.notePageLayout('parents', 'quiet')
+  a.startAnalytics('debug')
+  a.track('nudge_shown', a.nudgeShown(game, 'parents'))
+  a.track('saved_list_link_copied', { count: 2, method: 'share', from: 'bar' })
+  assert.deepEqual(heads(), ['[analytics debug] nudge_shown', '[analytics debug] saved_list_link_copied'])
+  assert.deepEqual(lines[0].props, { persona: 'parent', game: 'All Ten', layout: 'quiet', site_version: 'next' })
+  assert.deepEqual(lines[1].props, { count: 2, method: 'share', from: 'bar', layout: 'quiet', site_version: 'next' })
+  a.track('game_saved', a.gameSaved(game, { audience: 'parents', surface: 'library' }, 'nudge'))
+  assert.equal(lines[2].props?.from, 'nudge')
+  const engaged = lines.find((l) => l.head.includes('parent_engaged'))
+  assert.deepEqual(engaged?.props, { action: 'game_saved', persona: 'parent', layout: 'quiet', content_name: 'All Ten', site_version: 'next' })
+})

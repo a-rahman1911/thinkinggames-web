@@ -598,3 +598,126 @@ body:has(.welcome-backdrop) .to-top-track,body:has(.saved-backdrop) .to-top-trac
 /* Round 22: the bar spans the bottom of the screen at every width, so the button waits for it there too */
 body:has(.consent-wide) .to-top-track{display:none}
 /* ---- end back to top ---- */
+
+/* ---- Quiet line (round 26, Studio's "Page layout"; components/quiet). Remove this whole block to remove the layout's
+   styles. Everything is under .quiet, .hdr-quiet or a class only this layout uses, so the other layouts do not change.
+   Phones up to 640px, tablets up to 1099px, computers from 1100px. ---- */
+/* Header: no line under it; the pills in one pale group, the current page filled in its colour */
+.hdr-quiet{border-bottom:0}
+.hdr-quiet .wrap{padding-block:12px 8px}
+.hdr-quiet .hdr-logo{min-height:44px;display:flex;align-items:center}
+.hdr-quiet .pills{align-items:center}
+.pill-group{display:flex;padding:4px;border-radius:999px;background:#f1f1f6}
+.pill-group .pill{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:0;color:var(--muted)}
+.pill-group .pill:hover,.pill-group .pill[aria-current="page"]{color:var(--ink)}
+.pill-group .pill:not([aria-current="page"]):hover{background:#fff}
+
+/* The headline and the steps */
+.q-top{display:flex;flex-direction:column;gap:14px;padding-top:12px}
+.q-top h1{font-size:34px;line-height:1.1;font-weight:800;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:break-word}
+.q-steps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:15px;line-height:1.3}
+.q-steps li{display:flex;align-items:center;gap:8px;min-width:0}
+.q-steps li:last-child{font-weight:800}
+.q-num{flex:none;width:28px;height:28px;border-radius:50%;background:#f1f1f6;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;line-height:1}
+.q-num.done{background:var(--accent)}
+.q-ready li:last-child .q-num{background:var(--accent-light)}
+@media (min-width:1100px){
+  .q-top{flex-direction:row;align-items:center;justify-content:space-between;gap:28px}
+  .q-top h1{flex:0 1 auto;min-width:0}
+  .q-steps{flex:0 0 auto;max-width:60%;justify-content:flex-end}
+}
+@media (min-width:1100px) and (max-width:1199px){
+  .q-top{gap:16px}
+  .q-steps{column-gap:12px;font-size:14px}
+  .q-steps li{gap:6px}
+}
+
+.q-main{padding-block:16px clamp(64px,8vw,112px)}
+.q-main .results{gap:0}
+.q-main .chips{min-height:24px;margin-block:0 12px}
+.q-main .chips .link-btn{margin-left:4px}
+
+/* Search and filters: one row, which stays at the top of the screen on Parents (.q-bar) */
+.q-bar{position:sticky;top:0;z-index:5;margin-top:-8px;padding-block:8px;background:#fff}
+.q-row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.q-row .search{flex:1 1 280px;min-width:0;max-width:none;min-height:48px;padding:0 8px 0 18px;gap:14px}
+.q-row .search input{min-width:0;min-height:44px;padding:0;text-overflow:ellipsis}
+.q-toggle{display:none;align-items:center;min-height:48px;padding:8px 16px;border:2px solid var(--ink);border-radius:999px;background:#fff;font-size:15px;font-weight:700;white-space:nowrap;cursor:pointer}
+.q-toggle.on{background:var(--accent)}
+.q-menus{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.q-menus>.link-btn{min-height:44px;padding-inline:6px}
+.q-menu{position:relative}
+.q-menu-btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:8px 18px;border:2px solid transparent;border-radius:999px;background:#f1f1f6;font-size:15px;font-weight:700;white-space:nowrap;cursor:pointer}
+.q-menu-btn:hover,.q-menu-btn[aria-expanded="true"]{border-color:var(--ink)}
+.q-menu-btn.on{background:var(--accent-light)}
+.q-pop{position:absolute;z-index:6;top:calc(100% + 6px);left:0;width:max-content;min-width:220px;max-width:min(520px,calc(100vw - 2 * var(--pad-x)));padding:8px 18px;border:2px solid var(--ink);border-radius:20px;background:#fff;box-shadow:0 8px 24px rgba(30,30,78,.18)}
+/* A long group (Thinking skill) in two columns, so it fits under the row on a short screen */
+.q-pop.long{width:560px;max-width:calc(100vw - 2 * var(--pad-x));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+.quiet .fopt[aria-pressed="true"] .fbox{background:var(--accent)}
+.quiet .chip,.quiet .chips .link-btn,.quiet .filters-head .link-btn{min-height:44px}
+.quiet .chip{background:var(--accent-light)}.quiet .chip:hover{background:var(--accent)}
+@media (min-width:641px){
+  /* No filters panel: the buttons are there instead */
+  .quiet .filters{display:none}
+}
+
+/* Teachers: the moments as tabs */
+.q-moments{display:flex;flex-direction:column;gap:14px}
+.q-tabs{position:relative;display:flex;flex-wrap:wrap;gap:8px}
+.q-tabs button{flex:none;min-height:44px;padding:8px var(--tab-pad,18px);border:0;border-radius:999px;background:#f1f1f6;font-size:15px;font-weight:700;white-space:nowrap;cursor:pointer}
+.q-tabs button:hover{background:var(--accent-light)}
+.q-tabs button[aria-selected="true"]{background:var(--ink);color:#fff}
+.q-found{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:44px}
+.q-found h2{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.q-found .link-btn{min-height:44px;font-size:15px}
+
+/* Cards: pale, no border. Three to a row on computers, two on tablets, one on phones. The Challenge is one of them. */
+.quiet .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+.q-card,.quiet .challenge-card,.quiet .challenge-card:hover{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;border:0;border-radius:20px;background:var(--soft)}
+.quiet .challenge-card,.quiet .challenge-card:hover{background:#fff1e9}
+.q-card-top,.quiet .challenge-card .card-top{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center}
+.q-card .thumb,.quiet .challenge-card .thumb{aspect-ratio:1/1;border-radius:14px}
+.q-card-text{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:break-word}
+.q-card h3{font-size:18px;font-weight:800;line-height:1.2}
+.q-card p{font-size:15px;line-height:1.35}
+.q-card .q-line{font-size:13px;font-weight:600;color:var(--muted)}
+.q-card .card-actions,.quiet .challenge-pills{flex:none;margin-top:auto}
+.quiet .challenge-pill{padding-inline:8px}
+/* The nudge */
+.q-nudge{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-left:12px;border-radius:12px;background:var(--orange-light);font-size:15px;font-weight:700;line-height:1.3}
+.q-nudge button{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;font-size:22px;line-height:1;cursor:pointer}
+.q-nudge button:hover{background:rgba(30,30,78,.08)}
+.btn-save.nudged{border-color:var(--orange);background:var(--orange);color:var(--ink)}
+@media (max-width:1099px){
+  .quiet .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* The bar at the bottom: "Send to yourself" filled, "View list" outlined. Its height is the other layouts' (60px), so the
+   room kept for it by the footer and "Back to top" is right. */
+.saved-tray-quiet>div{gap:8px;max-width:100%}
+.saved-tray-quiet>div>span{margin-right:8px}
+.saved-send,.saved-tray-quiet .saved-send{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border:0;border-radius:999px;background:var(--accent);color:var(--ink);font-size:15px;font-weight:700;text-decoration:none;cursor:pointer}
+.saved-send:hover{background:#fff;color:var(--ink)}
+.saved-send svg{flex:none}
+.saved-tray-quiet .saved-view{padding:8px 16px;border:2px solid rgba(255,255,255,.6);background:none;color:#fff}
+.saved-tray-quiet .saved-view:hover{background:#fff;color:var(--ink)}
+.saved-tray-quiet .saved-count{padding:8px 6px;background:none;color:#fff;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.saved-tray-quiet .saved-count:hover{background:none;text-decoration-thickness:2px}
+
+@media (max-width:640px){
+  .hdr-quiet .pill-group .pill{padding:8px 12px}
+  .q-top{gap:12px;padding-top:8px}
+  .q-top h1{font-size:28px}
+  .q-steps{flex-direction:column;gap:8px;font-size:16px}
+  .q-steps li{gap:10px}
+  .q-row{flex-wrap:nowrap;gap:8px}
+  .q-row .search{flex:1 1 0;padding-left:16px}
+  .q-toggle{display:inline-flex}
+  .q-menus{display:none}
+  /* One row that scrolls sideways to the edges of the screen (its focus ring needs the room above and below) */
+  .q-tabs{flex-wrap:nowrap;gap:var(--tab-gap,8px);margin:-6px calc(-1 * var(--pad-x));padding:6px var(--pad-x);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:var(--pad-x)}
+  .q-tabs::-webkit-scrollbar{display:none}
+  .quiet .cards{grid-template-columns:minmax(0,1fr)}
+  .saved-tray-quiet>div{padding:8px 8px 8px 14px}
+}
+/* ---- end quiet line ---- */

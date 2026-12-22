@@ -200,9 +200,12 @@ export const cardClicked = (game: TrackedGame, where: CardWhere): Sent =>
     position: where.position,
   })
 
-/** `game_saved`: "+ My list" on a card (adding only). */
-export const gameSaved = (game: TrackedGame, where: CardWhere): Sent =>
-  clean({ game: game.name, game_id: game._id, program: siteName(game), persona: toPersona(where.audience), surface: where.surface })
+/** `game_saved`: "+ My list" on a card (adding only). `from` (round 26): `nudge` when the card was showing the nudge. */
+export const gameSaved = (game: TrackedGame, where: CardWhere, from?: 'nudge'): Sent =>
+  clean({ game: game.name, game_id: game._id, program: siteName(game), persona: toPersona(where.audience), surface: where.surface, from })
+
+/** `nudge_shown` (round 26): "Liked it? Add it to your list." came up on a card. PostHog only, and not an engaging action. */
+export const nudgeShown = (game: Pick<TrackedGame, 'name'>, audience: Audience): Sent => clean({ persona: toPersona(audience), game: game.name })
 
 /** `search_performed`: the query as it is sent (trimmed, lower case, 60 characters at most), or null when it is too short to send. */
 export function searchQuery(raw: string | null | undefined): string | null {

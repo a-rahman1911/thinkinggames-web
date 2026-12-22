@@ -1,6 +1,7 @@
 import { defineArrayMember, defineField, defineType } from 'sanity'
 import { AD_ID_HINTS, isAdIdValue, type AdIdField } from '../lib/ad-ids'
 import { PAGE_LAYOUTS } from '../lib/page-layout'
+import { QUIET_DEFAULTS, type QuietFields } from '../lib/quiet'
 import { BADGE_KINDS, COSTS, FEELS, GRADES, MINUTES, PLATFORMS, PLAYERS } from '../lib/derive'
 
 export const SINGLETONS = [
@@ -91,9 +92,30 @@ const layoutField = defineField({
   type: 'string',
   initialValue: 'classic',
   description:
-    'Games first: the Thinking Challenge moves into the list of games (on Teachers, after the moments).',
+    'Games first: the Thinking Challenge moves into the list of games (on Teachers, after the moments). Quiet line: a short headline and three steps at the top, set in the fields below; the headline, highlight and subline above are kept but not shown.',
   options: { list: PAGE_LAYOUTS, layout: 'radio' },
 })
+
+// Round 26: the texts of the "Quiet line" layout, shown only while it is chosen. An empty one uses its default
+// (lib/quiet.ts), which Studio shows in the empty field, so nothing has to be filled in.
+const quietFields = (audience: 'teachers' | 'parents') => {
+  const field = (name: keyof QuietFields, title: string, description?: string) =>
+    defineField({
+      name,
+      title,
+      type: 'string',
+      description,
+      placeholder: QUIET_DEFAULTS[audience][name],
+      hidden: ({ document }) => document?.layout !== 'quiet',
+    })
+  return [
+    field('quietHeadline', 'Quiet headline', 'Quiet line only. Empty: the text shown in grey.'),
+    field('quietHighlight', 'Quiet highlight', 'Words from the quiet headline to highlight. Must match its text exactly.'),
+    field('quietStep1', 'Step 1'),
+    field('quietStep2', 'Step 2'),
+    field('quietStep3', 'Step 3', 'Shown in bold.'),
+  ]
+}
 
 const heroFields = [
   defineField({ name: 'headline', type: 'string', validation: (r) => r.required() }),
@@ -216,6 +238,7 @@ const teachersPage = defineType({
     ...heroFields,
     defineField({ name: 'searchPlaceholder', type: 'string', initialValue: 'Search games by name' }),
     layoutField,
+    ...quietFields('teachers'),
     defineField({ name: 'challenge', type: 'challenge' }),
     defineField({ name: 'momentsHeading', type: 'string', initialValue: "What's the moment?" }),
     defineField({
@@ -242,6 +265,7 @@ const parentsPage = defineType({
   fields: [
     ...heroFields,
     layoutField,
+    ...quietFields('parents'),
     defineField({ name: 'challenge', type: 'challenge' }),
     defineField({ name: 'searchPlaceholder', type: 'string', initialValue: 'Search games by name' }),
     defineField({ name: 'emptyText', title: 'No results message', type: 'string', initialValue: 'Nothing matches all of those.' }),

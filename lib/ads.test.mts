@@ -193,6 +193,7 @@ test('adCalls: only card_clicked goes to Google and Meta; every other event stay
     'saved_list_opened',
     'saved_list_link_copied',
     'saved_list_shared_opened',
+    'nudge_shown',
     'brand_clicked',
     'article_link_copied',
   ]

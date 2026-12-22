@@ -2,6 +2,7 @@ import type { SanityImageSource } from '@sanity/image-url/lib/types/types'
 import type { PortableTextBlock } from 'next-sanity'
 import type { GameFacts, Resolved } from '@/lib/derive'
 import type { IdeaAudience } from '@/lib/ideas'
+import type { QuietFields } from '@/lib/quiet'
 
 export type Link = { label: string; url: string }
 /** The SEO fields of a page (round 19 added the share picture). */
@@ -39,19 +40,19 @@ export type WelcomePopup = {
 } | null
 
 export type TeachersPage =
-  | (Hero & {
+  | (Hero & QuietFields & {
       searchPlaceholder?: string
       challenge?: Challenge
       momentsHeading?: string
       momentsSub?: string
       defaultOpen?: number
-      /** Round 23: "Page layout". `classic` (or empty) or `gamesFirst`; lib/page-layout.ts reads it. */
+      /** Round 23: "Page layout". `classic` (or empty), `gamesFirst` or `quiet`; lib/page-layout.ts reads it. */
       layout?: string
     })
   | null
 
-/** `layout` (round 23): "Page layout", `classic` (or empty) or `gamesFirst`; lib/page-layout.ts reads it. */
-export type ParentsPage = (Hero & { challenge?: Challenge; searchPlaceholder?: string; emptyText?: string; layout?: string }) | null
+/** `layout` (round 23): "Page layout", `classic` (or empty), `gamesFirst` or `quiet`; lib/page-layout.ts reads it. */
+export type ParentsPage = (Hero & QuietFields & { challenge?: Challenge; searchPlaceholder?: string; emptyText?: string; layout?: string }) | null
 
 export type Moment = { _id: string; title: string; blurb?: string; games?: Game[] | null }
 
