@@ -218,10 +218,11 @@ export function ParentsView({ data, savedList, ideas }: { data: ParentsData; sav
         {page?.subline && <p>{page.subline}</p>}
       </section>
 
-      <div className="wrap challenge-stack" style={{ paddingTop: space }}>
-        {!gamesFirst && <ChallengeBanner data={page?.challenge} audience="parents" />}
-        <BrandsPanel brands={data.brands} page="parents" />
-      </div>
+      {!gamesFirst && (
+        <div className="wrap" style={{ paddingTop: space }}>
+          <ChallengeBanner data={page?.challenge} audience="parents" />
+        </div>
+      )}
 
       <main className="wrap lib" style={{ paddingBlock: `${space} clamp(64px,8vw,112px)` }}>
         <aside
@@ -365,6 +366,7 @@ export function ParentsView({ data, savedList, ideas }: { data: ParentsData; sav
         </div>
       </main>
       {ideas && <IdeaStrip heading={ideas.heading} cards={ideas.strip} allLink />}
+      <BrandsPanel brands={data.brands} page="parents" />
       {savedList && <SavedList audience="parents" games={games} all={savedList.games} />}
     </div>
   )

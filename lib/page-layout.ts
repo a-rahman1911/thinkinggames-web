@@ -1,8 +1,8 @@
 // Page layout (round 23): "Page layout" on the Parents and Teachers pages in Studio, and where the Thinking Challenge
 // goes in each. Pure functions only; unit-tested in lib/page-layout.test.mts.
 //
-// - `classic` (empty means this): the dark Challenge band above the brands strip, as before round 23.
-// - `gamesFirst`: the brands strip right under the headline, and the Challenge moves into the list. On Parents it is one
+// - `classic` (empty means this): the dark Challenge band under the headline, as before round 23.
+// - `gamesFirst`: the Challenge moves into the list. On Parents it is one
 //   card in the grid of games (`challengeSlot`); on Teachers it is a row after the moments.
 //
 // Every event sent from the Parents page (and `/`) or the Teachers page carries the layout as `layout`

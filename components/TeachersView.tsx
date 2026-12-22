@@ -101,10 +101,7 @@ export function TeachersView({ data, savedList, ideas }: { data: TeachersData; s
           paddingBlock: `${space} clamp(64px,8vw,112px)`,
         }}
       >
-        <div className="challenge-stack">
-          {!gamesFirst && <ChallengeBanner data={page?.challenge} audience="teachers" />}
-          <BrandsPanel brands={data.brands} page="teachers" />
-        </div>
+        {!gamesFirst && <ChallengeBanner data={page?.challenge} audience="teachers" />}
 
         <section className="to-top-area" style={{ display: 'flex', flexDirection: 'column', gap: q ? 20 : 32 }}>
           {q ? (
@@ -245,6 +242,7 @@ export function TeachersView({ data, savedList, ideas }: { data: TeachersData; s
         </section>
       </main>
       {ideas && <IdeaStrip heading={ideas.heading} cards={ideas.strip} allLink />}
+      <BrandsPanel brands={data.brands} page="teachers" />
       {savedList && <SavedList audience="teachers" games={allGames} all={savedList.games} />}
     </div>
   )

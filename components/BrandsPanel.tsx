@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { track } from '@/lib/analytics'
 import type { Audience } from '@/lib/audience'
 import { urlFor } from '@/sanity/client'
@@ -48,94 +48,51 @@ const logoUrl = (logo: NonNullable<Brand['logo']>) =>
     .url()
 
 /**
- * "Brands we support": the brands' logos in a quiet strip on the page's own background. A brand without a logo
- * shows its name as text. Hidden when the page has no brands.
+ * "Brands we support": the brands' logos in a pale band across the page, the last thing before the footer on the
+ * Parents and Teachers pages. Each page shows its own brands (the switches in Studio). A brand without a logo shows
+ * its name as text. Hidden when the page has no brands.
  *
- * From 761px every logo shows at once, five to a row, and nothing scrolls. Up to 760px it is one row that moves
- * sideways: by a swipe, by tabbing to a logo, or by the two arrows beside the label (most of a screenful each,
- * disabled at the ends). The row fades out on the right while more logos are that way. The arrows are in the server's HTML, so
- * nothing shifts when the script starts; CSS hides them from 761px, and they are left out when every logo fits.
+ * Every logo shows at once and nothing scrolls: five to a row from 761px, two to a row up to 760px.
  */
 export function BrandsPanel({ brands, page }: { brands?: Brand[] | null; page: Audience }) {
-  const listRef = useRef<HTMLUListElement>(null)
-  const [scrolls, setScrolls] = useState(true)
-  const [atStart, setAtStart] = useState(true)
-  const [atEnd, setAtEnd] = useState(false)
-
-  useEffect(() => {
-    const list = listRef.current
-    if (!list) return
-    const measure = () => {
-      const max = list.scrollWidth - list.clientWidth
-      setScrolls(max > 1)
-      setAtStart(list.scrollLeft <= 1)
-      setAtEnd(list.scrollLeft >= max - 1)
-    }
-    measure()
-    list.addEventListener('scroll', measure, { passive: true })
-    const ro = new ResizeObserver(measure)
-    ro.observe(list)
-    return () => {
-      list.removeEventListener('scroll', measure)
-      ro.disconnect()
-    }
-  }, [brands?.length])
-
   if (!brands?.length) return null
 
-  const move = (dir: 1 | -1) => {
-    const list = listRef.current
-    if (list) list.scrollBy({ left: dir * list.clientWidth * 0.8, behavior: 'smooth' })
-  }
-
-  const fade = scrolls && !atEnd ? ' brands-list--more-after' : ''
-
   return (
-    <section className="brands" aria-labelledby="brands-label">
-      <div className="brands-head">
+    <section className="brands-band" aria-labelledby="brands-label">
+      <div className="wrap brands">
         <h2 id="brands-label" className="brands-label">
           Brands we support
         </h2>
-        {scrolls && (
-          <div className="brands-arrows">
-            <button type="button" className="brands-arrow" aria-label="Previous brands" disabled={atStart} onClick={() => move(-1)}>
-              ←
-            </button>
-            <button type="button" className="brands-arrow" aria-label="Next brands" disabled={atEnd} onClick={() => move(1)}>
-              →
-            </button>
-          </div>
-        )}
+        <ul className="brands-list">
+          {brands.map((b) => {
+            const size = hasAsset(b.logo) ? logoSize(b.logo) : null
+            return (
+              <li key={b._id}>
+                <a
+                  className="brand"
+                  href={b.url}
+                  target="_blank"
+                  rel="noopener"
+                  aria-label={`${b.name} (opens in new tab)`}
+                  onClick={() => track('brand_clicked', { brand: b.name, external_url: b.url, page })}
+                >
+                  {hasAsset(b.logo) ? (
+                    <img
+                      src={logoUrl(b.logo)}
+                      alt={b.name}
+                      {...(size || {})}
+                      style={size ? ({ '--w': size.width } as CSSProperties) : undefined}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <span className="brand-name">{b.name}</span>
+                  )}
+                </a>
+              </li>
+            )
+          })}
+        </ul>
       </div>
-      <ul ref={listRef} className={`brands-list${fade}`}>
-        {brands.map((b) => {
-          const size = hasAsset(b.logo) ? logoSize(b.logo) : null
-          return (
-            <li key={b._id}>
-              <a
-                className="brand"
-                href={b.url}
-                target="_blank"
-                rel="noopener"
-                aria-label={`${b.name} (opens in new tab)`}
-                onClick={() => track('brand_clicked', { brand: b.name, external_url: b.url, page })}
-              >
-                {hasAsset(b.logo) ? (
-                  <img
-                    src={logoUrl(b.logo)}
-                    alt={b.name}
-                    {...(size || {})}
-                    style={size ? ({ '--w': size.width } as CSSProperties) : undefined}
-                    loading="lazy"
-                  />
-                ) : (
-                  <span className="brand-name">{b.name}</span>
-                )}
-              </a>
-            </li>
-          )
-        })}
-      </ul>
     </section>
   )
 }
