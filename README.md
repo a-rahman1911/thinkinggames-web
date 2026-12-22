@@ -37,8 +37,9 @@ Open http://localhost:3000 and http://localhost:3000/studio. The first time you 
 |---|---|
 | Site settings | Footer mission text and links (all pages) |
 | Welcome pop-up | The small label above the headline, headline, highlight word, intro, the two choices, the note, and the on/off switch |
-| Teachers page | Headline, search placeholder, **Page layout** (classic: the Challenge band above the games; games first: the Challenge as the last row after the moments; empty = classic), Challenge banner, which moment opens first; SEO (title, description, share picture). The headline and highlight are also drawn on the Teachers share picture |
-| Parents page | Headline, **Page layout** (classic: the Challenge band above the games; games first: the Challenge as one card in the grid, after the 6th game from 641px and after the 4th on phones, not shown during a search; empty = classic), Challenge banner, empty-results message; SEO (title, description, share picture). The headline and highlight are also drawn on the Parents share picture (used by `/` too) |
+| Teachers page | Headline, search placeholder, **Page layout** (classic: the Challenge band above the games; games first: the Challenge as the last row after the moments; quiet line: see below; empty = classic), Challenge banner, which moment opens first; SEO (title, description, share picture). The headline and highlight are also drawn on the Teachers share picture |
+| Parents page | Headline, **Page layout** (classic: the Challenge band above the games; games first: the Challenge as one card in the grid, after the 6th game from 641px and after the 4th on phones, not shown during a search; quiet line: see below; empty = classic), Challenge banner, empty-results message; SEO (title, description, share picture). The headline and highlight are also drawn on the Parents share picture (used by `/` too) |
+| Page layout → **Quiet line** (round 26), on either page | One-line headline, three steps, one row of filters, then the games (on Teachers, the moments as tabs). Its own texts, shown in Studio only while it is chosen: Quiet headline, Quiet highlight, Step 1, Step 2, Step 3; an empty one uses its default (`lib/quiet.ts`). The page's usual headline, highlight and subline are kept but not shown. The steps and the reminder on a card need "Saved list (test)" on |
 | Games | Three tabs. **Shared**: name, subtitle, URL, site name (optional: the card says "On PBS KIDS" above the game's name; left empty, the name is worked out from the URL in `lib/site.ts`), image, icon, and the facts (age range, minutes, players, cost, offline, no reading, platforms, skills, feels like), plus a `hidden` switch that takes the game off both pages. **Teachers**: "On Teachers page", grades (set by hand), and optional overrides. **Parents**: "On Parents page", "When", and the same overrides. An override (URL, subtitle, image, icon, minutes, skills, feels like, badges, featured) replaces the shared value on that page only; blank = use the shared value |
 | Teacher moments | The accordion sections; `order` sets their position. Each moment has a **games** list: which games show under it and in what order. Drag to reorder in Studio. Only games that are on the Teachers page can be added |
 | Skills | The skills line on cards, and the Parents "Thinking skill" filter. 1 to 3 per game |
@@ -75,9 +76,10 @@ PostHog, behind the cookie banner (round 14): nothing is captured until the visi
 | `filter_applied` | A filter option ticked or unticked, either page | `page`, `group`, `value`, `selected`, `results_count` |
 | `search_performed` | Teachers search, 1 second after typing stops, 2+ characters, once per query | `query`, `results_count` |
 | `moment_opened` | A visitor opens a moment | `moment`, `position` |
-| `game_saved` | "+ My list" (adding, not taking off) | `game`, `game_id`, `program`, `persona`, `surface` |
-| `saved_list_opened` | "View list" | `count` |
-| `saved_list_link_copied` | "Share list" (the share sheet, or the link copied) or "Email this list" (round 25; were "Copy link to this list" and "Copy as text") | `count`, `method` (`share`, `link`, `email`; `text` until round 25) |
+| `game_saved` | "+ My list" (adding, not taking off) | `game`, `game_id`, `program`, `persona`, `surface`; `from: 'nudge'` when the card was showing "Liked it? Add it to your list." (round 26) |
+| `nudge_shown` | Quiet layout: "Liked it? Add it to your list." comes up on a card when the visitor is back from its game. Once per visit; PostHog only (round 26) | `persona`, `game` |
+| `saved_list_opened` | "View list" (quiet layout on phones: "2 games on your list") | `count` |
+| `saved_list_link_copied` | "Share list" (the share sheet, or the link copied) or "Email this list" (round 25; were "Copy link to this list" and "Copy as text") | `count`, `method` (`share`, `link`, `email`; `text` until round 25), `from` (`drawer`, or `bar` for "Send to yourself" in the quiet layout; round 26) |
 | `saved_list_shared_opened` | A page opened with `?list=` shows the shared view | `count` |
 | `brand_clicked` | A brand in "Brands we support" | `brand`, `external_url`, `page` |
 | `article_link_copied` | "Copy link" on an article | `article` |
@@ -257,6 +259,7 @@ node --env-file-if-exists=.env.local scripts/migrate-audience.mts
 - `components/TopLink.tsx`: the link to the top of the page behind the footer logo and the back-to-top button
 - `components/ChallengeBanner.tsx`: the Thinking Challenge in its three looks: the classic band, the card in the Parents grid and the row after the Teachers moments (round 23), all sending `challenge_clicked` with their `surface`
 - `lib/page-layout.ts`: the Page layout field's values, which page an address is (`pageAudience`), and where the Challenge card goes in the Parents grid (`challengeSlot`; unit tests); `components/useMedia.ts`: a media-query hook (on the server it answers as from 641px)
+- `components/quiet/`: the quiet layout of both pages (round 26); its rules (texts, step ticks, a card's small line, tabs, when the nudge shows) are in `lib/quiet.ts` with unit tests, what the browser remembers during a visit in `components/quiet/visit.ts` (`tg_visit` in sessionStorage), its styles in the "Quiet line" block of `app/globals.css`
 - `sanity/schemas.ts`: the CMS content model
 - `lib/derive.ts`: resolve per audience, then facts → filters, badges, sort order, which options a collapsed filter group shows (unit tests: `npm test`)
 - `scripts/import-games.mts`: spreadsheet import

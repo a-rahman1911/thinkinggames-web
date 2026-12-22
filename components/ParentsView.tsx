@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { BackToTop } from './BackToTop'
 import { BrandsPanel } from './BrandsPanel'
 import { ChallengeBanner, ChallengeCard, showChallenge } from './ChallengeBanner'
@@ -10,6 +10,8 @@ import { Highlight } from './Highlight'
 import { SaveButton } from './saved/SaveButton'
 import { SavedList } from './saved/SavedList'
 import { IdeaStrip } from './ideas/IdeaStrip'
+import { useFilterPanel, useKeepBar } from './library-hooks'
+import { QuietParents } from './quiet/QuietParents'
 import { useMedia } from './useMedia'
 import type { IdeasForPage } from './ideas/load'
 import type { SavedListData } from './saved/load'
@@ -30,9 +32,14 @@ import {
 import { challengeSlot, pageLayout } from '@/lib/page-layout'
 import type { AudienceGame, ParentsData } from '@/sanity/types'
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+type Props = { data: ParentsData; savedList?: SavedListData; ideas?: IdeasForPage }
 
-export function ParentsView({ data, savedList, ideas }: { data: ParentsData; savedList?: SavedListData; ideas?: IdeasForPage }) {
+/** The Parents page in the layout Studio asks for. "Quiet line" (round 26) is its own view; the other two are below. */
+export function ParentsView(props: Props) {
+  return pageLayout(props.data.page?.layout) === 'quiet' ? <QuietParents {...props} /> : <Library {...props} />
+}
+
+function Library({ data, savedList, ideas }: Props) {
   const { page } = data
   // Round 23: "Page layout" in Studio. Classic (empty) is the page as before; games first moves the Challenge into the
   // list. Events sent from this page carry it as `layout` (lib/analytics.ts), so it is noted before any of them.
@@ -61,31 +68,9 @@ export function ParentsView({ data, savedList, ideas }: { data: ParentsData; sav
   const filtersBarRef = useRef<HTMLDivElement>(null)
   const moreRefs = useRef<Partial<Record<FacetKey, HTMLButtonElement | null>>>({})
 
-  // Rounds 17 and 18, above 640px: a search typed or a filter changed leaves the bar that sticks at the top where it
-  // is on the screen. From 861px that is the search bar (the search box, the count and the chips); from 641 to 860px,
-  // where the filters are in the panel, it is the "Filters" bar. While the bar is stuck at the top, that shows the new
-  // results from their start, right under it. Without this the page would jump as the list changes (the browser
-  // keeps some card in place, or the page runs out), or leave the new results out of sight above the bar. (The
-  // results column is at least a screen tall there, so the page is always long enough for this.) Phones, and a change
-  // made while the bar is off the screen, are as before.
-  const keep = useRef<{ bar: HTMLElement; at: number } | null>(null)
-  const beforeChange = () => {
-    keep.current = null
-    if (!window.matchMedia(ABOVE_PHONE).matches) return
-    const bar = window.matchMedia(SIDEBAR).matches ? barRef.current : filtersBarRef.current
-    const box = bar?.getBoundingClientRect()
-    if (bar && box && box.bottom > 0 && box.top < window.innerHeight) keep.current = { bar, at: Math.max(0, box.top) }
-  }
-  useLayoutEffect(() => {
-    const k = keep.current
-    if (!k) return
-    keep.current = null
-    // The bar's own place in the page, as if it did not stick (measured before the page is painted).
-    k.bar.style.position = 'relative'
-    const natural = window.scrollY + k.bar.getBoundingClientRect().top
-    k.bar.style.position = ''
-    window.scrollTo({ top: natural - k.at, behavior: 'instant' })
-  })
+  // The bar that sticks keeps its place on the screen when the list changes. From 861px that is the search bar (the
+  // search box, the count and the chips); from 641 to 860px, where the filters are in the panel, the "Filters" bar.
+  const beforeChange = useKeepBar(() => (window.matchMedia(SIDEBAR).matches ? barRef.current : filtersBarRef.current))
 
   // Round 18, from 861px: the sidebar is never taller than the screen and scrolls inside itself (app/globals.css).
   // While there are options below what it shows, `data-more` puts a white fade over its foot. A classic (not overlay)
@@ -117,46 +102,7 @@ export function ParentsView({ data, savedList, ideas }: { data: ParentsData; sav
     }
   }, [])
 
-  // While the panel is open: focus moves into it and is trapped there, Esc closes it, the page behind
-  // does not scroll, and it closes if the window grows wide enough for the sidebar. Focus returns to the toggle.
-  useEffect(() => {
-    if (!panelOpen) return
-    const panel = panelRef.current
-    if (!panel) return
-    const focusables = () => [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0)
-    focusables()[0]?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        setPanelOpen(false)
-        return
-      }
-      if (e.key !== 'Tab') return
-      const list = focusables()
-      if (!list.length) return
-      const i = list.indexOf(document.activeElement as HTMLElement)
-      if (e.shiftKey && i <= 0) {
-        e.preventDefault()
-        list[list.length - 1].focus()
-      } else if (!e.shiftKey && (i === -1 || i === list.length - 1)) {
-        e.preventDefault()
-        list[0].focus()
-      }
-    }
-    const wide = window.matchMedia(SIDEBAR)
-    const onWide = () => wide.matches && setPanelOpen(false)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    document.addEventListener('keydown', onKey)
-    wide.addEventListener('change', onWide)
-    const toggle = toggleRef.current
-    return () => {
-      document.body.style.overflow = overflow
-      document.removeEventListener('keydown', onKey)
-      wide.removeEventListener('change', onWide)
-      toggle?.focus()
-    }
-  }, [panelOpen])
+  useFilterPanel(panelOpen, () => setPanelOpen(false), panelRef, toggleRef, SIDEBAR)
 
   // The search box narrows everything, counts included. Within the filters: OR within a group, AND across groups.
   const named = q ? games.filter((g: AudienceGame) => g.name.toLowerCase().includes(q)) : games

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { BackToTop } from './BackToTop'
 import { BrandsPanel } from './BrandsPanel'
 import { ChallengeBanner, ChallengeRow, showChallenge } from './ChallengeBanner'
@@ -10,16 +10,25 @@ import { Highlight } from './Highlight'
 import { SaveButton } from './saved/SaveButton'
 import { SavedList } from './saved/SavedList'
 import { IdeaStrip } from './ideas/IdeaStrip'
+import { useSearchPerformed } from './library-hooks'
+import { QuietTeachers } from './quiet/QuietTeachers'
 import type { IdeasForPage } from './ideas/load'
 import type { SavedListData } from './saved/load'
-import { notePageLayout, searchQuery, track } from '@/lib/analytics'
+import { notePageLayout, track } from '@/lib/analytics'
 import { TEACHER_GROUPS, facetValues, sortGames, teacherMoments, type FacetKey, type FilterGroup } from '@/lib/derive'
 import { pageLayout } from '@/lib/page-layout'
 import type { AudienceGame, TeachersData } from '@/sanity/types'
 
 type Sel = Partial<Record<FacetKey, string | null>>
 
-export function TeachersView({ data, savedList, ideas }: { data: TeachersData; savedList?: SavedListData; ideas?: IdeasForPage }) {
+type Props = { data: TeachersData; savedList?: SavedListData; ideas?: IdeasForPage }
+
+/** The Teachers page in the layout Studio asks for. "Quiet line" (round 26) is its own view; the other two are below. */
+export function TeachersView(props: Props) {
+  return pageLayout(props.data.page?.layout) === 'quiet' ? <QuietTeachers {...props} /> : <Moments {...props} />
+}
+
+function Moments({ data, savedList, ideas }: Props) {
   const { page } = data
   // Round 23: "Page layout" in Studio. Classic (empty) is the page as before; games first moves the Challenge to a row
   // after the moments. Events sent from this page carry it as `layout` (lib/analytics.ts), so it is noted before any.
@@ -67,19 +76,7 @@ export function TeachersView({ data, savedList, ideas }: { data: TeachersData; s
     })
   }
 
-  // `search_performed`: once per query, when typing has paused for a second and the query has 2 or more characters.
-  const searched = useRef(new Set<string>())
-  const hitCount = useRef(0)
-  hitCount.current = hits.length
-  useEffect(() => {
-    const term = searchQuery(query)
-    if (!term || searched.current.has(term)) return
-    const t = setTimeout(() => {
-      searched.current.add(term)
-      track('search_performed', { query: term, results_count: hitCount.current })
-    }, 1000)
-    return () => clearTimeout(t)
-  }, [query])
+  useSearchPerformed(query, hits.length)
 
   return (
     <div style={{ '--accent': 'var(--teacher)', '--accent-light': 'var(--teacher-light)' } as React.CSSProperties}>

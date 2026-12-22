@@ -1,29 +1,32 @@
-// Page layout (round 23): "Page layout" on the Parents and Teachers pages in Studio, and where the Thinking Challenge
-// goes in each. Pure functions only; unit-tested in lib/page-layout.test.mts.
+// Page layout (round 23; `quiet` added in round 26): "Page layout" on the Parents and Teachers pages in Studio, and
+// where the Thinking Challenge goes in each. Pure functions only; unit-tested in lib/page-layout.test.mts.
 //
 // - `classic` (empty means this): the dark Challenge band under the headline, as before round 23.
 // - `gamesFirst`: the Challenge moves into the list. On Parents it is one
 //   card in the grid of games (`challengeSlot`); on Teachers it is a row after the moments.
+// - `quiet` (round 26, components/quiet): a one-line top with three steps, then the games. The Challenge is a card in the
+//   grid on both pages. Its texts and rules are in lib/quiet.ts.
 //
 // Every event sent from the Parents page (and `/`) or the Teachers page carries the layout as `layout`
-// (`classic` or `games_first`, `layoutProp`); lib/analytics.ts adds it.
+// (`classic`, `games_first` or `quiet`, `layoutProp`); lib/analytics.ts adds it.
 
 import type { Audience } from './audience.ts'
 
 /** Studio's values. */
-export type PageLayout = 'classic' | 'gamesFirst'
+export type PageLayout = 'classic' | 'gamesFirst' | 'quiet'
 
 export const PAGE_LAYOUTS: { value: PageLayout; title: string }[] = [
   { value: 'classic', title: 'Challenge band above the games (as now)' },
   { value: 'gamesFirst', title: 'Games first: the challenge inside the list' },
+  { value: 'quiet', title: 'Quiet line: one-line top, steps, games straight away' },
 ]
 
 /** The layout a page uses. Empty, or anything Studio does not offer, is `classic`. */
-export const pageLayout = (value: unknown): PageLayout => (value === 'gamesFirst' ? 'gamesFirst' : 'classic')
+export const pageLayout = (value: unknown): PageLayout => (value === 'gamesFirst' || value === 'quiet' ? value : 'classic')
 
 /** The layout as events carry it. */
-export type LayoutProp = 'classic' | 'games_first'
-export const layoutProp = (layout: PageLayout): LayoutProp => (layout === 'gamesFirst' ? 'games_first' : 'classic')
+export type LayoutProp = 'classic' | 'games_first' | 'quiet'
+export const layoutProp = (layout: PageLayout): LayoutProp => (layout === 'gamesFirst' ? 'games_first' : layout)
 
 /**
  * Which of the two pages an address shows: `/` and `/parents` the Parents page, `/teachers` the Teachers page.
@@ -36,11 +39,11 @@ export function pageAudience(pathname: string | null | undefined): Audience | nu
   return null
 }
 
-/** Parents, games first: the Challenge card comes after this many games, from 641px (`wide`) and up to 640px. */
+/** Games first (Parents) and quiet (both pages): the Challenge card comes after this many games, from 641px (`wide`) and up to 640px. */
 export const CHALLENGE_AFTER = { wide: 6, phone: 4 } as const
 
 /**
- * Parents, games first: how many games come before the Challenge card in the list, or null when it is not shown.
+ * Games first (Parents) and quiet (both pages): how many games come before the Challenge card in the list, or null when it is not shown.
  * `count` is the games the list shows (after the search and the filters). The card is not shown while a search text
  * is entered, nor when no game matches (the empty message stays as it is). With fewer games than its place, it comes
  * after the last one.
