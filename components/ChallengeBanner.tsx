@@ -36,7 +36,7 @@ function ChallengeButtons({ data, audience, surface, className }: { data: Challe
   )
 }
 
-/** The classic layout: the dark band above the brands strip, on both pages. */
+/** The classic layout: the dark band under the headline, on both pages. */
 export function ChallengeBanner({ data, audience }: { data?: Challenge; audience: Audience }) {
   if (!showChallenge(data)) return null
 

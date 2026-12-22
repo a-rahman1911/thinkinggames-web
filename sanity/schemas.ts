@@ -91,7 +91,7 @@ const layoutField = defineField({
   type: 'string',
   initialValue: 'classic',
   description:
-    'Games first: the brands strip sits right under the headline, and the Thinking Challenge moves into the list of games (on Teachers, after the moments).',
+    'Games first: the Thinking Challenge moves into the list of games (on Teachers, after the moments).',
   options: { list: PAGE_LAYOUTS, layout: 'radio' },
 })
 
@@ -581,7 +581,7 @@ const whenOption = defineType({
 type BrandDoc = { showOnTeachers?: boolean; showOnParents?: boolean }
 
 /**
- * A chip in the "Brands we support" carousel under the Challenge banner. Each page has its own switch and order.
+ * A logo in the "Brands we support" band above the footer. Each page has its own switch and order.
  * A brand shows once it is switched on for the page and has a URL; without a logo the chip shows its name.
  */
 const brand = defineType({

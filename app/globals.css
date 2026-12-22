@@ -46,20 +46,15 @@ h1,h2,h3,p{margin:0}
 .challenge-age{text-decoration:none;background:var(--accent);color:var(--ink);font-size:16px;font-weight:700;padding:14px 20px;border-radius:999px}
 .challenge-age:hover{background:#fff;color:var(--ink)}
 
-/* Brands we support, under the headline (16px under the Challenge banner in the classic layout): logos on the
-   page's own background, no boxes. From 761px every logo shows at once, five to a row, each centred in its fifth.
-   Up to 760px it is one row that scrolls sideways with no scroll bar, with two arrows beside the label; the row
-   fades out on the right while there are more logos that way (a logo snaps to the left edge, so that side is whole). Each logo's size comes from components/BrandsPanel.tsx (--w, about the
-   same area for every logo); phones draw them at --brand-scale. */
-.challenge-stack{display:flex;flex-direction:column;gap:16px}
-.brands{display:flex;flex-direction:column;gap:6px;min-width:0;--brand-scale:1}
-.brands-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+/* Brands we support: a pale band across the page, the last thing before the footer on the Parents and Teachers
+   pages (components/BrandsPanel.tsx). Every logo shows at once, each centred in its cell: five to a row from 761px,
+   two to a row up to 760px. The line on top parts it from the Ideas band, which has the same background. Each logo's
+   size comes from components/BrandsPanel.tsx (--w, about the same area for every logo); phones draw them at
+   --brand-scale. */
+.brands-band{background:var(--soft);border-top:1px solid var(--line)}
+.brands{display:flex;flex-direction:column;gap:14px;padding-block:36px;--brand-scale:1}
 .brands-label{margin:0;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.brands-arrows{display:none;gap:8px}
-.brands-arrow{width:44px;height:44px;padding:0;border-radius:999px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-size:18px;font-weight:700;line-height:1;cursor:pointer}
-@media (hover:hover){.brands-arrow:hover{background:var(--ink);color:#fff}}
-.brands-arrow:disabled{opacity:.3;cursor:default;background:#fff;color:var(--ink)}
-.brands-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 16px;align-items:center;justify-items:center}
+.brands-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 16px;align-items:center;justify-items:center}
 .brands-list li{min-width:0;max-width:100%}
 /* 48px tall whatever the logo, so every one is a full-size target for a finger */
 .brand{display:flex;align-items:center;justify-content:center;min-height:48px;padding:4px 6px;border-radius:10px;color:var(--ink);font-size:15px;font-weight:800;white-space:nowrap;text-decoration:none;transition:opacity .15s}
@@ -67,15 +62,8 @@ h1,h2,h3,p{margin:0}
 .brand-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .brand img{display:block;width:calc(var(--w,160) * var(--brand-scale) * 1px);height:auto;max-width:100%;max-height:40px;object-fit:contain;mix-blend-mode:multiply}
 @media (max-width:760px){
-  .brands{--brand-scale:.9}
-  .brands-arrows{display:flex}
-  .brands-list{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;--fade-after:#000;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),var(--fade-after));mask-image:linear-gradient(to right,#000 calc(100% - 40px),var(--fade-after))}
-  .brands-list::-webkit-scrollbar{display:none}
-  .brands-list--more-after{--fade-after:transparent}
-  .brands-list li{flex:none;max-width:none;scroll-snap-align:start}
-  .brand{min-height:52px;padding:4px 0}
-  /* The row clips what is outside it, so the focus ring is drawn inside */
-  .brand:focus-visible{outline-offset:-2px}
+  .brands{gap:10px;padding-block:28px;--brand-scale:.85}
+  .brands-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 /* Shared */
