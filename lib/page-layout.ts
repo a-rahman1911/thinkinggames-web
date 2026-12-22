@@ -9,6 +9,7 @@
 //
 // Every event sent from the Parents page (and `/`) or the Teachers page carries the layout as `layout`
 // (`classic`, `games_first` or `quiet`, `layoutProp`); lib/analytics.ts adds it.
+// "Games first" with the steps on (round 27) also adds `steps: true`.
 
 import type { Audience } from './audience.ts'
 
@@ -23,6 +24,16 @@ export const PAGE_LAYOUTS: { value: PageLayout; title: string }[] = [
 
 /** The layout a page uses. Empty, or anything Studio does not offer, is `classic`. */
 export const pageLayout = (value: unknown): PageLayout => (value === 'gamesFirst' || value === 'quiet' ? value : 'classic')
+
+/** Round 27: the two switches of "Games first", per page. Off unless Studio has them on; in the other layouts they do nothing. */
+export type GamesFirstSwitches = { layout?: unknown; showSteps?: unknown; showNudge?: unknown }
+type Page = GamesFirstSwitches | null | undefined
+/** "Show the three steps": the steps in place of the subline, and "Send to yourself" in the bar. */
+export const showsSteps = (page: Page): boolean => pageLayout(page?.layout) === 'gamesFirst' && page?.showSteps === true
+/** 'Show the "Liked it?" nudge'. */
+export const showsNudge = (page: Page): boolean => pageLayout(page?.layout) === 'gamesFirst' && page?.showNudge === true
+/** Studio: whether the texts of the steps are used, so their fields are shown. */
+export const usesStepTexts = (page: Page): boolean => pageLayout(page?.layout) === 'quiet' || showsSteps(page)
 
 /** The layout as events carry it. */
 export type LayoutProp = 'classic' | 'games_first' | 'quiet'

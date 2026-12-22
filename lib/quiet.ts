@@ -120,6 +120,9 @@ export function tabFit(labels: number[], room: number): { gap: number; pad: numb
 /** A game's card: `card` is its place and the game ("parents/game-1", "moment-2/game-1"), so only that card shows the nudge. */
 export type Card = { card: string; game: string }
 
+/** `place` is "parents", or the moment's id: a game in several moments has a card in each. */
+export const cardKey = (place: string | undefined, g: { _id: string }): string => `${place}/${g._id}`
+
 /** What is remembered for a visit (the tab's session). */
 export type Visit = {
   /** A game was opened. */
@@ -166,8 +169,9 @@ export function visitBack(v: Visit, onPage: (card: string) => boolean, listed: (
 /** ×, or the game was added to the list. */
 export const visitClosed = (v: Visit): Visit => (v.showing ? { ...v, showing: null } : v)
 
-/** As stored, and read back. Anything this site did not write is a new visit. */
-export const visitValue = ({ opened, picked, pending, left, nudged }: Visit): string => JSON.stringify({ opened, picked, pending, left, nudged })
+/** As stored (nothing about the nudge until there is something), and read back. Anything this site did not write is a new visit. */
+export const visitValue = ({ opened, picked, pending, left, nudged }: Visit): string =>
+  JSON.stringify({ opened, picked, pending: pending || undefined, left: left || undefined, nudged: nudged || undefined })
 export function parseVisit(raw: string | null | undefined): Visit {
   try {
     const v = JSON.parse(raw || 'null') as Partial<Visit> | null

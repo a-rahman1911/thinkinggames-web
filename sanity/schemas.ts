@@ -1,6 +1,6 @@
 import { defineArrayMember, defineField, defineType } from 'sanity'
 import { AD_ID_HINTS, isAdIdValue, type AdIdField } from '../lib/ad-ids'
-import { PAGE_LAYOUTS } from '../lib/page-layout'
+import { PAGE_LAYOUTS, pageLayout, usesStepTexts, type GamesFirstSwitches } from '../lib/page-layout'
 import { QUIET_DEFAULTS, type QuietFields } from '../lib/quiet'
 import { BADGE_KINDS, COSTS, FEELS, GRADES, MINUTES, PLATFORMS, PLAYERS } from '../lib/derive'
 
@@ -96,8 +96,27 @@ const layoutField = defineField({
   options: { list: PAGE_LAYOUTS, layout: 'radio' },
 })
 
-// Round 26: the texts of the "Quiet line" layout, shown only while it is chosen. An empty one uses its default
-// (lib/quiet.ts), which Studio shows in the empty field, so nothing has to be filled in.
+// Round 27: "Games first" can have the steps and the nudge of "Quiet line". No initial value: empty means off.
+const gamesFirstFields = [
+  defineField({
+    name: 'showSteps',
+    title: 'Show the three steps',
+    type: 'boolean',
+    description: 'Shows the three steps under the headline in place of the subline, and "Send to yourself" in the bar at the bottom. Off by default. Needs "Saved list (test)" on in Site settings.',
+    hidden: ({ document }) => pageLayout(document?.layout) !== 'gamesFirst',
+  }),
+  defineField({
+    name: 'showNudge',
+    title: 'Show the "Liked it?" nudge',
+    type: 'boolean',
+    description: 'When a visitor comes back from a game, its card says "Liked it? Add it to your list.", once per visit. Off by default. Needs "Saved list (test)" on in Site settings.',
+    hidden: ({ document }) => pageLayout(document?.layout) !== 'gamesFirst',
+  }),
+]
+
+// Round 26: the texts of the "Quiet line" layout, shown only while it is chosen; the three steps also in "Games first"
+// with "Show the three steps" on (round 27). An empty one uses its default (lib/quiet.ts), which Studio shows in the
+// empty field, so nothing has to be filled in.
 const quietFields = (audience: 'teachers' | 'parents') => {
   const field = (name: keyof QuietFields, title: string, description?: string) =>
     defineField({
@@ -106,7 +125,7 @@ const quietFields = (audience: 'teachers' | 'parents') => {
       type: 'string',
       description,
       placeholder: QUIET_DEFAULTS[audience][name],
-      hidden: ({ document }) => document?.layout !== 'quiet',
+      hidden: ({ document }) => (name === 'quietHeadline' || name === 'quietHighlight' ? pageLayout(document?.layout) !== 'quiet' : !usesStepTexts(document as GamesFirstSwitches | undefined)),
     })
   return [
     field('quietHeadline', 'Quiet headline', 'Quiet line only. Empty: the text shown in grey.'),
@@ -150,6 +169,14 @@ const siteSettings = defineType({
       title: 'Footer statement: words in orange',
       type: 'string',
       description: 'Words from the footer statement to show in orange. Must match the statement text exactly.',
+    }),
+    // Round 27. Only `false` hides it (lib/site.ts), so the live document needs no value.
+    defineField({
+      name: 'showMission',
+      title: 'Show the footer statement',
+      type: 'boolean',
+      initialValue: true,
+      description: 'The small orange line and the large statement at the bottom of every page. Off hides both and keeps the texts.',
     }),
     defineField({ name: 'footerLinks', type: 'array', of: [defineArrayMember({ type: 'link' })] }),
     // Saved list (test, round 8). No initial value: missing or false means off. See "Saved list" in docs/STATUS.md.
@@ -238,6 +265,7 @@ const teachersPage = defineType({
     ...heroFields,
     defineField({ name: 'searchPlaceholder', type: 'string', initialValue: 'Search games by name' }),
     layoutField,
+    ...gamesFirstFields,
     ...quietFields('teachers'),
     defineField({ name: 'challenge', type: 'challenge' }),
     defineField({ name: 'momentsHeading', type: 'string', initialValue: "What's the moment?" }),
@@ -265,6 +293,7 @@ const parentsPage = defineType({
   fields: [
     ...heroFields,
     layoutField,
+    ...gamesFirstFields,
     ...quietFields('parents'),
     defineField({ name: 'challenge', type: 'challenge' }),
     defineField({ name: 'searchPlaceholder', type: 'string', initialValue: 'Search games by name' }),

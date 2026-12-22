@@ -10,20 +10,18 @@ import type { IdeasForPage } from '../ideas/load'
 import { useKeepBar } from '../library-hooks'
 import type { SavedListData } from '../saved/load'
 import { SavedList } from '../saved/SavedList'
-import { useSaved } from '../saved/store'
 import { useMedia } from '../useMedia'
-import { NudgeStatus, QuietCard } from './QuietCard'
+import { NudgeStatus } from './Nudge'
+import { QuietCard } from './QuietCard'
 import { QuietPanel, QuietRow } from './QuietFilters'
 import { QuietTop } from './QuietTop'
-import { useVisit } from './visit'
+import { NO_CARDS, useListVisit } from './visit'
 import { notePageLayout, track } from '@/lib/analytics'
 import { ABOVE_PHONE } from '@/lib/breakpoints'
 import { matchesSelection, optionCount, parentGroups, parentsLibrary, type FacetKey, type Selection } from '@/lib/derive'
 import { challengeSlot } from '@/lib/page-layout'
-import type { AudienceGame, ParentsData } from '@/sanity/types'
-
-const cardKey = (g: AudienceGame) => `parents/${g._id}`
-const NONE = new Map<string, AudienceGame>()
+import { cardKey } from '@/lib/quiet'
+import type { ParentsData } from '@/sanity/types'
 
 /** The Parents page in the quiet layout (round 26). The games, filters, counts and events are the library's (../ParentsView.tsx). */
 export function QuietParents({ data, savedList, ideas }: { data: ParentsData; savedList?: SavedListData; ideas?: IdeasForPage }) {
@@ -43,15 +41,8 @@ export function QuietParents({ data, savedList, ideas }: { data: ParentsData; sa
   const named = useMemo(() => (q ? games.filter((g) => g.name.toLowerCase().includes(q)) : games), [games, q])
   const results = useMemo(() => named.filter((g) => matchesSelection(g, groups, sel)), [named, groups, sel])
 
-  const saved = useSaved()
-  const canSave = !!savedList && saved.available
-  const nudgeable = useMemo(() => (canSave && !q ? new Map(results.map((g) => [cardKey(g), g])) : NONE), [canSave, q, results])
-  const visit = useVisit('parents', nudgeable, saved.ids)
-  const nudged = visit.showing && !saved.ids.includes(visit.showing.game) ? nudgeable.get(visit.showing.card) : undefined
-  const listed = useMemo(() => {
-    const known = new Set([...games, ...(savedList?.games || [])].map((g) => g._id))
-    return saved.ids.filter((id) => known.has(id)).length
-  }, [games, savedList, saved.ids])
+  const nudgeable = useMemo(() => (q ? NO_CARDS : new Map(results.map((g) => [cardKey('parents', g), g]))), [q, results])
+  const { canSave, visit, nudged, listed } = useListVisit('parents', games, savedList, nudgeable)
 
   const toggle = (group: FacetKey, value: string) => {
     beforeChange()
@@ -84,7 +75,7 @@ export function QuietParents({ data, savedList, ideas }: { data: ParentsData; sa
       game={g}
       where={{ audience: 'parents', surface: 'library', position: i + 1 }}
       canSave={canSave}
-      card={q ? undefined : cardKey(g)}
+      card={q ? undefined : cardKey('parents', g)}
       nudge={g === nudged}
     />
   ))
@@ -152,7 +143,7 @@ export function QuietParents({ data, savedList, ideas }: { data: ParentsData; sa
       <NudgeStatus name={nudged?.name} />
       {ideas && <IdeaStrip heading={ideas.heading} cards={ideas.strip} allLink />}
       <BrandsPanel brands={data.brands} page="parents" />
-      {savedList && <SavedList audience="parents" games={games} all={savedList.games} quiet />}
+      {savedList && <SavedList audience="parents" games={games} all={savedList.games} send />}
     </div>
   )
 }

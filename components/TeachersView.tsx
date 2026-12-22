@@ -11,12 +11,17 @@ import { SaveButton } from './saved/SaveButton'
 import { SavedList } from './saved/SavedList'
 import { IdeaStrip } from './ideas/IdeaStrip'
 import { useSearchPerformed } from './library-hooks'
+import { Nudge, NudgeStatus } from './quiet/Nudge'
 import { QuietTeachers } from './quiet/QuietTeachers'
+import { Steps } from './quiet/Steps'
+import { NO_CARDS, notePicked, useListVisit } from './quiet/visit'
+import { canKeepList } from './saved/store'
 import type { IdeasForPage } from './ideas/load'
 import type { SavedListData } from './saved/load'
 import { notePageLayout, track } from '@/lib/analytics'
 import { TEACHER_GROUPS, facetValues, sortGames, teacherMoments, type FacetKey, type FilterGroup } from '@/lib/derive'
-import { pageLayout } from '@/lib/page-layout'
+import { pageLayout, showsNudge, showsSteps } from '@/lib/page-layout'
+import { cardKey } from '@/lib/quiet'
 import type { AudienceGame, TeachersData } from '@/sanity/types'
 
 type Sel = Partial<Record<FacetKey, string | null>>
@@ -34,7 +39,11 @@ function Moments({ data, savedList, ideas }: Props) {
   // after the moments. Events sent from this page carry it as `layout` (lib/analytics.ts), so it is noted before any.
   const layout = pageLayout(page?.layout)
   const gamesFirst = layout === 'gamesFirst'
-  notePageLayout('teachers', layout)
+  // Round 27: the steps and the nudge in "Games first", each with its own switch. Without a saved list there is neither.
+  // A browser that cannot keep a list gets the subline back once the page hydrates; its events never say `steps`.
+  const stepsOn = !!savedList && showsSteps(page)
+  const nudgeOn = !!savedList && showsNudge(page)
+  notePageLayout('teachers', layout, stepsOn && canKeepList())
   const space = 'clamp(24px,3vw,32px)'
   // Games inside a moment keep the order of the moment's games list (set by hand in Studio). lib/derive.ts; the
   // page's structured data lists the games in this same order.
@@ -61,6 +70,15 @@ function Moments({ data, savedList, ideas }: Props) {
   const named = q ? allGames.filter((g) => g.name.toLowerCase().includes(q)) : []
   const hits = named.filter(pass)
 
+  // The rows that can show the nudge: the open moment's. A game in several moments has a row, and a key, in each.
+  const nudgeable = useMemo(() => {
+    if (!nudgeOn) return null
+    const m = q ? undefined : moments[open]
+    return m ? new Map(m.games.filter(passes(sel)).map((g) => [cardKey(m._id, g), g])) : NO_CARDS
+  }, [nudgeOn, q, moments, open, sel])
+  const { canSave, visit, nudged, listed } = useListVisit('teachers', allGames, savedList, nudgeable, stepsOn || nudgeOn)
+  const steps = stepsOn && canSave
+
   // `filter_applied` (round 14). `results_count` is the games shown after the change: the search results while
   // searching, otherwise every game that is in a moment.
   const choose = (group: FilterGroup, option: { value: string; label: string }) => {
@@ -86,7 +104,7 @@ function Moments({ data, savedList, ideas }: Props) {
         <h1>
           <Highlight text={page?.headline} highlight={page?.highlight} />
         </h1>
-        {page?.subline && <p>{page.subline}</p>}
+        {steps ? <Steps audience="teachers" page={page} visit={visit} listed={listed} /> : page?.subline && <p>{page.subline}</p>}
       </section>
 
       <main
@@ -196,6 +214,8 @@ function Moments({ data, savedList, ideas }: Props) {
                           setOpen(isOpen ? -1 : i)
                           // `moment_opened`: only when a visitor opens one, so not for the one open on arrival.
                           if (!isOpen) track('moment_opened', { moment: m.title, position: i + 1 })
+                          // Round 27: it ticks step 1 ("Pick a moment").
+                          if (!isOpen && steps) notePicked()
                         }}
                       >
                         <span style={{ minWidth: 0 }}>
@@ -219,7 +239,9 @@ function Moments({ data, savedList, ideas }: Props) {
                                 key={g._id}
                                 game={g}
                                 where={{ audience: 'teachers', surface: 'moment', moment: m.title, position: j + 1 }}
-                                save={savedList ? <SaveButton game={g} where={{ audience: 'teachers', surface: 'moment' }} /> : undefined}
+                                save={savedList ? <SaveButton game={g} where={{ audience: 'teachers', surface: 'moment' }} nudge={g === nudged} /> : undefined}
+                                card={nudgeOn ? cardKey(m._id, g) : undefined}
+                                nudge={g === nudged ? <Nudge /> : undefined}
                               />
                             ))}
                           </div>
@@ -238,9 +260,10 @@ function Moments({ data, savedList, ideas }: Props) {
           <BackToTop />
         </section>
       </main>
+      {nudgeOn && <NudgeStatus name={nudged?.name} />}
       {ideas && <IdeaStrip heading={ideas.heading} cards={ideas.strip} allLink />}
       <BrandsPanel brands={data.brands} page="teachers" />
-      {savedList && <SavedList audience="teachers" games={allGames} all={savedList.games} />}
+      {savedList && <SavedList audience="teachers" games={allGames} all={savedList.games} send={steps} />}
     </div>
   )
 }

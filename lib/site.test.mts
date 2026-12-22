@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { SITE_NAMES, siteFromUrl, siteName } from './site.ts'
+import { SITE_NAMES, siteFromUrl, siteName, showsStatement } from './site.ts'
 
 test('each known host gives its site name', () => {
   const expected: Record<string, string> = {
@@ -47,4 +47,9 @@ test('the site field wins over the host; an empty field falls back to the host',
   assert.equal(siteName({ site: '', url: 'https://pbskids.org/games/x' }), 'PBS KIDS')
   assert.equal(siteName({ site: '   ', url: 'https://pbskids.org/games/x' }), 'PBS KIDS')
   assert.equal(siteName({ site: null, url: 'https://example.com' }), null)
+})
+
+test('the footer statement (round 27): on when empty or on, hidden only by off', () => {
+  for (const on of [undefined, null, {}, { showMission: undefined }, { showMission: null }, { showMission: true }]) assert.equal(showsStatement(on), true)
+  assert.equal(showsStatement({ showMission: false }), false)
 })

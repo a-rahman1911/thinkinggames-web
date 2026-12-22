@@ -62,6 +62,9 @@ function subscribe(onChange: () => void) {
 /** The visitor's list. On the server and during hydration it is empty. */
 export const useSaved = (): SavedState => useSyncExternalStore(subscribe, getSnapshot, () => SERVER)
 
+/** Whether this browser can keep a list, known at once (`useSaved` says so only after hydration). True on the server. */
+export const canKeepList = (): boolean => typeof window === 'undefined' || storageWorks()
+
 /** The list as it is in the browser right now (for click handlers). */
 export const readSaved = (): string[] => getSnapshot().ids
 
