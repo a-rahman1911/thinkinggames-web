@@ -16,7 +16,7 @@ import { MOMENT_PANEL, MomentTabs, tabId } from './MomentTabs'
 import { NudgeStatus, QuietCard } from './QuietCard'
 import { QuietPanel, QuietRow } from './QuietFilters'
 import { QuietTop } from './QuietTop'
-import { useVisit } from './visit'
+import { notePicked, useVisit } from './visit'
 import { notePageLayout, track } from '@/lib/analytics'
 import { ABOVE_PHONE } from '@/lib/breakpoints'
 import { TEACHER_GROUPS, matchesSelection, sortGames, teacherMoments, type FacetKey, type Selection } from '@/lib/derive'
@@ -94,7 +94,7 @@ export function QuietTeachers({ data, savedList, ideas }: { data: TeachersData; 
   return (
     <div className="quiet" style={{ '--accent': 'var(--teacher)', '--accent-light': 'var(--teacher-light)' } as React.CSSProperties}>
       <Header current="teachers" ideasLabel={ideas?.navLabel} quiet />
-      <QuietTop audience="teachers" page={page} steps={canSave} opened={visit.opened} listed={listed} />
+      <QuietTop audience="teachers" page={page} steps={canSave} visit={visit} listed={listed} />
 
       <main className="wrap q-main">
         <QuietPanel
@@ -120,6 +120,7 @@ export function QuietTeachers({ data, savedList, ideas }: { data: TeachersData; 
               pick={(i) => {
                 if (i === open) return
                 setOpen(i)
+                notePicked()
                 track('moment_opened', { moment: moments[i].title, position: i + 1 })
               }}
             />

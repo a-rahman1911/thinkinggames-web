@@ -1,5 +1,5 @@
 import { Highlight } from '../Highlight'
-import { QUIET_DEFAULTS, quietTexts, stepTicks, type QuietFields } from '@/lib/quiet'
+import { QUIET_DEFAULTS, quietTexts, stepTicks, type QuietFields, type Visit } from '@/lib/quiet'
 import type { Audience } from '@/lib/audience'
 
 /**
@@ -7,11 +7,11 @@ import type { Audience } from '@/lib/audience'
  * not buttons: plain text, nothing to press. They are left out (`steps` false) when the saved list is off or the browser
  * cannot keep one.
  */
-export function QuietTop({ audience, page, steps, opened, listed }: { audience: Audience; page?: QuietFields | null; steps: boolean; opened: boolean; listed: number }) {
+export function QuietTop({ audience, page, steps, visit, listed }: { audience: Audience; page?: QuietFields | null; steps: boolean; visit: Visit; listed: number }) {
   const texts = quietTexts(audience, page)
   // The default highlight is only for the default headline: "kid" would mark part of "kids" in another one.
   const highlight = page?.quietHeadline?.trim() && !page.quietHighlight?.trim() && !new RegExp(`\\b${QUIET_DEFAULTS[audience].quietHighlight}\\b`).test(texts.headline) ? undefined : texts.highlight
-  const ticks = stepTicks(opened, listed)
+  const ticks = stepTicks(audience, visit, listed)
   return (
     <section className="wrap q-top">
       <h1>

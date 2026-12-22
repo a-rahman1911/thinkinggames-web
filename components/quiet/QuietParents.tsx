@@ -94,7 +94,7 @@ export function QuietParents({ data, savedList, ideas }: { data: ParentsData; sa
   return (
     <div className="quiet" style={{ '--accent': 'var(--parent)', '--accent-light': 'var(--parent-light)' } as React.CSSProperties}>
       <Header current="parents" ideasLabel={ideas?.navLabel} quiet />
-      <QuietTop audience="parents" page={page} steps={canSave} opened={visit.opened} listed={listed} />
+      <QuietTop audience="parents" page={page} steps={canSave} visit={visit} listed={listed} />
 
       <main className="wrap q-main">
         <QuietPanel

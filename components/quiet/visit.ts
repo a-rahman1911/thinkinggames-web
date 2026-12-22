@@ -1,6 +1,7 @@
 'use client'
 
-// What the browser remembers during a visit (round 26): whether a game was opened, and the nudge. The rules are in
+// What the browser remembers during a visit (round 26): whether a game was opened or a
+// moment picked (step 1's tick), and the nudge. The rules are in
 // lib/quiet.ts. Kept in sessionStorage, so it ends with the tab; it is not tracking, and it is never sent anywhere.
 //
 // Only the quiet layout stores it (`keepVisit`). In the other layouts and in the articles a game opened is only noted in
@@ -9,7 +10,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { nudgeShown, track } from '@/lib/analytics'
 import type { Audience } from '@/lib/audience'
-import { NEW_VISIT, parseVisit, visitBack, visitClosed, visitLeft, visitOpened, visitValue, type Visit } from '@/lib/quiet'
+import { NEW_VISIT, parseVisit, visitBack, visitClosed, visitLeft, visitOpened, visitPicked, visitValue, type Visit } from '@/lib/quiet'
 
 const VISIT_KEY = 'tg_visit'
 const listeners = new Set<() => void>()
@@ -48,6 +49,9 @@ function keepVisit() {
 
 /** A game was opened (components/GameLink.tsx). `card` is given by a card that can show the nudge. */
 export const noteOpened = (game: string, card?: string | null) => update(visitOpened(visit, game, card || null))
+
+/** A moment's tab was picked (./QuietTeachers.tsx). */
+export const notePicked = () => update(visitPicked(visit))
 
 export const closeNudge = () => update(visitClosed(visit))
 

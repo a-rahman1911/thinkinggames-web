@@ -17,6 +17,7 @@ import {
   visitClosed,
   visitLeft,
   visitOpened,
+  visitPicked,
   visitValue,
   type Visit,
 } from './quiet.ts'
@@ -42,10 +43,20 @@ test('quietTexts: what Studio has wins, field by field', () => {
 })
 
 test('stepTicks: a game opened ticks 1, a game on the list ticks 1 and 2, nothing ticks 3', () => {
-  assert.deepEqual(stepTicks(false, 0), [false, false, false])
-  assert.deepEqual(stepTicks(true, 0), [true, false, false])
-  assert.deepEqual(stepTicks(false, 1), [true, true, false])
-  assert.deepEqual(stepTicks(true, 5), [true, true, false])
+  const opened = visitOpened(NEW_VISIT, 'g1', null)
+  for (const a of ['parents', 'teachers'] as const) {
+    assert.deepEqual(stepTicks(a, NEW_VISIT, 0), [false, false, false])
+    assert.deepEqual(stepTicks(a, opened, 0), [true, false, false])
+    assert.deepEqual(stepTicks(a, NEW_VISIT, 1), [true, true, false])
+    assert.deepEqual(stepTicks(a, opened, 5), [true, true, false])
+  }
+})
+
+test('stepTicks: a moment picked ticks step 1 on Teachers only, also after a reload', () => {
+  const picked = visitPicked(NEW_VISIT)
+  assert.deepEqual(stepTicks('teachers', picked, 0), [true, false, false])
+  assert.deepEqual(stepTicks('teachers', parseVisit(visitValue(picked)), 0), [true, false, false])
+  assert.deepEqual(stepTicks('parents', picked, 0), [false, false, false])
 })
 
 test('cardLine: site, ages for parents, minutes for teachers, and always the cost', () => {
@@ -108,6 +119,12 @@ test('nudge: opening a game from a card, leaving and coming back shows it on tha
 test('nudge: not without leaving the tab, and not without opening a game', () => {
   assert.equal(visitBack(visitOpened(NEW_VISIT, 'g1', CARD), everywhere, nothing).showing, null)
   assert.equal(visitBack(visitLeft(NEW_VISIT), everywhere, nothing).showing, null)
+})
+
+test('nudge: picking a moment changes nothing about it, at any point', () => {
+  assert.equal(visitBack(visitLeft(visitPicked(NEW_VISIT)), everywhere, nothing).showing, null)
+  for (const v of [NEW_VISIT, visitOpened(NEW_VISIT, 'g1', CARD), away(NEW_VISIT), visitBack(away(NEW_VISIT), everywhere, nothing)])
+    assert.deepEqual({ ...visitPicked(v), picked: false }, v)
 })
 
 test('nudge: not from the drawer, a search or an article (no card), but the game still counts as opened', () => {

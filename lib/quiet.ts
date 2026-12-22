@@ -40,10 +40,14 @@ export function quietTexts(audience: Audience, page?: QuietFields | null) {
 }
 
 /**
- * Which steps show a tick. The first: a game was opened in this visit, or there is one on the list. The second: there is
- * a game on the list. The third never does.
+ * Which steps show a tick. The first: a game was opened in this visit, or there is one on the list; on Teachers ("Pick a
+ * moment") also when a moment's tab was picked in this visit. The second: there is a game on the list. The third never does.
  */
-export const stepTicks = (opened: boolean, listed: number): [boolean, boolean, false] => [opened || listed > 0, listed > 0, false]
+export const stepTicks = (audience: Audience, visit: Pick<Visit, 'opened' | 'picked'>, listed: number): [boolean, boolean, false] => [
+  visit.opened || (audience === 'teachers' && visit.picked) || listed > 0,
+  listed > 0,
+  false,
+]
 
 // ---- Cards ----
 
@@ -120,6 +124,8 @@ export type Card = { card: string; game: string }
 export type Visit = {
   /** A game was opened. */
   opened: boolean
+  /** A moment's tab was picked (Teachers). The one open on arrival does not count. Only for step 1's tick, never the nudge. */
+  picked: boolean
   /** The card a game was opened from, until the visitor comes back. */
   pending: Card | null
   /** They left the tab since. */
@@ -129,7 +135,7 @@ export type Visit = {
   /** The card showing it now. Not kept over a reload. */
   showing: Card | null
 }
-export const NEW_VISIT: Visit = { opened: false, pending: null, left: false, nudged: false, showing: null }
+export const NEW_VISIT: Visit = { opened: false, picked: false, pending: null, left: false, nudged: false, showing: null }
 
 /** A game was opened. `card` is null when it was not from a card that can show the nudge (the drawer, a search, an article). */
 export const visitOpened = (v: Visit, game: string, card: string | null): Visit => ({
@@ -139,6 +145,9 @@ export const visitOpened = (v: Visit, game: string, card: string | null): Visit 
   left: false,
   showing: v.showing?.game === game ? v.showing : null,
 })
+
+/** A moment's tab was picked. Everything about the nudge stays as it is. */
+export const visitPicked = (v: Visit): Visit => (v.picked ? v : { ...v, picked: true })
 
 /** The tab was left (hidden). */
 export const visitLeft = (v: Visit): Visit => (v.pending && !v.left ? { ...v, left: true } : v)
@@ -158,14 +167,14 @@ export function visitBack(v: Visit, onPage: (card: string) => boolean, listed: (
 export const visitClosed = (v: Visit): Visit => (v.showing ? { ...v, showing: null } : v)
 
 /** As stored, and read back. Anything this site did not write is a new visit. */
-export const visitValue = ({ opened, pending, left, nudged }: Visit): string => JSON.stringify({ opened, pending, left, nudged })
+export const visitValue = ({ opened, picked, pending, left, nudged }: Visit): string => JSON.stringify({ opened, picked, pending, left, nudged })
 export function parseVisit(raw: string | null | undefined): Visit {
   try {
     const v = JSON.parse(raw || 'null') as Partial<Visit> | null
     if (!v || typeof v !== 'object') return NEW_VISIT
     const p = v.pending
     const pending = p && typeof p.card === 'string' && typeof p.game === 'string' ? { card: p.card, game: p.game } : null
-    return { opened: v.opened === true, pending, left: !!pending && v.left === true, nudged: v.nudged === true, showing: null }
+    return { opened: v.opened === true, picked: v.picked === true, pending, left: !!pending && v.left === true, nudged: v.nudged === true, showing: null }
   } catch {
     return NEW_VISIT
   }
