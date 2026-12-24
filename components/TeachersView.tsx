@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { BackToTop } from './BackToTop'
 import { BrandsPanel } from './BrandsPanel'
 import { ChallengeBanner, ChallengeRow, showChallenge } from './ChallengeBanner'
@@ -11,17 +11,18 @@ import { SaveButton } from './saved/SaveButton'
 import { SavedList } from './saved/SavedList'
 import { IdeaStrip } from './ideas/IdeaStrip'
 import { useSearchPerformed } from './library-hooks'
+import { FilterPanel, FiltersToggle } from './quiet/FilterPanel'
 import { Nudge, NudgeStatus } from './quiet/Nudge'
-import { QuietTeachers } from './quiet/QuietTeachers'
 import { SearchTeachers } from './quiet/SearchTeachers'
 import { Steps } from './quiet/Steps'
+import { StepsTop } from './quiet/StepsTop'
 import { NO_CARDS, notePicked, useListVisit } from './quiet/visit'
 import { canKeepList } from './saved/store'
 import type { IdeasForPage } from './ideas/load'
 import type { SavedListData } from './saved/load'
 import { notePageLayout, track } from '@/lib/analytics'
-import { TEACHER_GROUPS, facetValues, sortGames, teacherMoments, type FacetKey, type FilterGroup } from '@/lib/derive'
-import { pageLayout, showsNudge, showsSteps } from '@/lib/page-layout'
+import { TEACHER_GROUPS, facetValues, goodFor, sortGames, teacherMoments, type FacetKey, type FilterGroup, type Selection } from '@/lib/derive'
+import { isStepsPage, pageLayout, showsNudge, showsSteps } from '@/lib/page-layout'
 import { cardKey } from '@/lib/quiet'
 import type { AudienceGame, TeachersData } from '@/sanity/types'
 
@@ -29,10 +30,9 @@ type Sel = Partial<Record<FacetKey, string | null>>
 
 type Props = { data: TeachersData; savedList?: SavedListData; ideas?: IdeasForPage }
 
-/** The Teachers page in the layout Studio asks for. "Quiet line" (round 26) and "Search in the middle" (round 28) are their own views; the other two are below. */
+/** The Teachers page in the layout Studio asks for. "Search in the middle" (round 28) is its own view; the others are below. */
 export function TeachersView(props: Props) {
   const layout = pageLayout(props.data.page?.layout)
-  if (layout === 'quiet') return <QuietTeachers {...props} />
   if (layout === 'searchFirst') return <SearchTeachers {...props} />
   return <Moments {...props} />
 }
@@ -42,12 +42,14 @@ function Moments({ data, savedList, ideas }: Props) {
   // Round 23: "Page layout" in Studio. Classic (empty) is the page as before; games first moves the Challenge to a row
   // after the moments. Events sent from this page carry it as `layout` (lib/analytics.ts), so it is noted before any.
   const layout = pageLayout(page?.layout)
-  const gamesFirst = layout === 'gamesFirst'
+  const stepsPage = isStepsPage(layout) ? layout : null
+  const classic = layout === 'classic'
   // Round 27: the steps and the nudge in "Games first", each with its own switch. Without a saved list there is neither.
   // A browser that cannot keep a list gets the subline back once the page hydrates; its events never say `steps`.
-  const stepsOn = !!savedList && showsSteps(page)
-  const nudgeOn = !!savedList && showsNudge(page)
-  notePageLayout('teachers', layout, stepsOn && canKeepList())
+  // Round 29: "Steps as one line" and "Steps are the header" always have both, and never say `steps`.
+  const stepsOn = !!savedList && (!!stepsPage || showsSteps(page))
+  const nudgeOn = !!savedList && (!!stepsPage || showsNudge(page))
+  notePageLayout('teachers', layout, stepsOn && !stepsPage && canKeepList())
   const space = 'clamp(24px,3vw,32px)'
   // Games inside a moment keep the order of the moment's games list (set by hand in Studio). lib/derive.ts; the
   // page's structured data lists the games in this same order.
@@ -62,6 +64,9 @@ function Moments({ data, savedList, ideas }: Props) {
   const [open, setOpen] = useState<number>((page?.defaultOpen ?? 1) - 1)
   const [query, setQuery] = useState('')
   const [sel, setSel] = useState<Sel>({})
+  // Round 29, up to 860px in the two steps layouts: the filters are in the full-screen panel, behind "Filters".
+  const [panelOpen, setPanelOpen] = useState(false)
+  const toggleRef = useRef<HTMLButtonElement>(null)
 
   const groups = TEACHER_GROUPS
   const hasFilters = Object.values(sel).some(Boolean)
@@ -100,16 +105,29 @@ function Moments({ data, savedList, ideas }: Props) {
 
   useSearchPerformed(query, hits.length)
 
+  const matches = (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }} aria-live="polite">
+      <h2 style={{ fontSize: 'clamp(26px,3vw,36px)', fontWeight: 800, letterSpacing: '-.02em' }}>{hits.length === 1 ? '1 game matches' : `${hits.length} games match`}</h2>
+      <button className="link-btn" style={{ fontSize: 15 }} onClick={() => setQuery('')}>
+        Back to moments
+      </button>
+    </div>
+  )
+
   return (
-    <div style={{ '--accent': 'var(--teacher)', '--accent-light': 'var(--teacher-light)' } as React.CSSProperties}>
+    <div className={stepsPage ? 'steps-page teachers' : undefined} style={{ '--accent': 'var(--teacher)', '--accent-light': 'var(--teacher-light)' } as React.CSSProperties}>
       <Header current="teachers" ideasLabel={ideas?.navLabel} />
 
-      <section className="wrap hero">
-        <h1>
-          <Highlight text={page?.headline} highlight={page?.highlight} />
-        </h1>
-        {steps ? <Steps audience="teachers" page={page} visit={visit} listed={listed} /> : page?.subline && <p>{page.subline}</p>}
-      </section>
+      {stepsPage ? (
+        <StepsTop layout={stepsPage} audience="teachers" page={page} steps={steps} visit={visit} listed={listed} />
+      ) : (
+        <section className="wrap hero">
+          <h1>
+            <Highlight text={page?.headline} highlight={page?.highlight} />
+          </h1>
+          {steps ? <Steps layout="gamesFirst" audience="teachers" page={page} visit={visit} listed={listed} /> : page?.subline && <p>{page.subline}</p>}
+        </section>
+      )}
 
       <main
         className="wrap"
@@ -120,18 +138,12 @@ function Moments({ data, savedList, ideas }: Props) {
           paddingBlock: `${space} clamp(64px,8vw,112px)`,
         }}
       >
-        {!gamesFirst && <ChallengeBanner data={page?.challenge} audience="teachers" />}
+        {classic && <ChallengeBanner data={page?.challenge} audience="teachers" />}
 
         <section className="to-top-area" style={{ display: 'flex', flexDirection: 'column', gap: q ? 20 : 32 }}>
-          {q ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }} aria-live="polite">
-              <h2 style={{ fontSize: 'clamp(26px,3vw,36px)', fontWeight: 800, letterSpacing: '-.02em' }}>
-                {hits.length === 1 ? '1 game matches' : `${hits.length} games match`}
-              </h2>
-              <button className="link-btn" style={{ fontSize: 15 }} onClick={() => setQuery('')}>
-                Back to moments
-              </button>
-            </div>
+          {/* Round 29: in the steps layouts the page's headline is the heading, and the count comes under the search box. */}
+          {stepsPage ? null : q ? (
+            matches
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <h2 style={{ fontSize: 'clamp(30px,3.6vw,44px)', lineHeight: 1.08, fontWeight: 800, letterSpacing: '-.02em' }}>
@@ -177,7 +189,25 @@ function Moments({ data, savedList, ideas }: Props) {
                 Clear
               </button>
             )}
+            {stepsPage && <FiltersToggle on={Object.values(sel).filter(Boolean).length} panelOpen={panelOpen} openPanel={() => setPanelOpen(true)} toggleRef={toggleRef} />}
           </div>
+          {stepsPage && (
+            <FilterPanel
+              groups={groups}
+              sel={Object.fromEntries(Object.entries(sel).map(([key, v]) => [key, v ? [v] : []])) as Selection}
+              toggle={(key, value) => {
+                const group = groups.find((g) => g.key === key)
+                const option = group?.options.find((o) => o.value === value)
+                if (group && option) choose(group, option)
+              }}
+              open={panelOpen}
+              close={() => setPanelOpen(false)}
+              toggleRef={toggleRef}
+              clear={hasFilters ? () => setSel({}) : undefined}
+              results={(q ? hits : allGames.filter(pass)).length}
+            />
+          )}
+          {stepsPage && (q ? matches : <h2 className="sr-only">Moments</h2>)}
 
           {q ? (
             hits.length ? (
@@ -188,13 +218,7 @@ function Moments({ data, savedList, ideas }: Props) {
                     game={g}
                     where={{ audience: 'teachers', surface: 'search', position: i + 1 }}
                     save={savedList ? <SaveButton game={g} where={{ audience: 'teachers', surface: 'search' }} /> : undefined}
-                    meta={
-                      'Good for ' +
-                      moments
-                        .filter((m) => m.games.some((x) => x._id === g._id))
-                        .map((m) => m.title.toLowerCase())
-                        .join(' · ')
-                    }
+                    meta={goodFor(moments, g)}
                   />
                 ))}
               </div>
@@ -257,8 +281,8 @@ function Moments({ data, savedList, ideas }: Props) {
                   </div>
                 )
               })}
-              {/* Games first (round 23): the Challenge, after the moments; only here, not with the search results. */}
-              {gamesFirst && showChallenge(page?.challenge) && <ChallengeRow data={page.challenge} audience="teachers" />}
+              {/* Not in classic (round 23): the Challenge, after the moments; only here, not with the search results. */}
+              {!classic && showChallenge(page?.challenge) && <ChallengeRow data={page.challenge} audience="teachers" />}
             </div>
           )}
           <BackToTop />

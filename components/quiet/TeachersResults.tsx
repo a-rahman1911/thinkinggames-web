@@ -1,22 +1,21 @@
 import { MOMENT_PANEL, tabId } from './MomentTabs'
-import { QuietCards } from './QuietCards'
+import { SearchCards } from './SearchCards'
 import type { useTeachersGames } from './useTeachersGames'
+import { goodFor } from '@/lib/derive'
 import type { Challenge } from '@/sanity/types'
 
 /** The games on Teachers: the search results, or the chosen moment's games as its tab's panel; or the message when there are none. */
 export function TeachersResults({
-  found: { q, named, shown, moment, canSave, nudged },
+  found: { q, named, shown, moments, moment, canSave, nudged },
   challenge,
   wide,
-  large,
 }: {
   found: ReturnType<typeof useTeachersGames>
   challenge?: Challenge
   wide: boolean
-  large?: boolean
 }) {
   const grid = (
-    <QuietCards
+    <SearchCards
       games={shown}
       where={q ? { audience: 'teachers', surface: 'search' } : { audience: 'teachers', surface: 'moment', moment: moment?.title }}
       place={moment?._id}
@@ -24,9 +23,8 @@ export function TeachersResults({
       canSave={canSave}
       nudged={nudged}
       challenge={challenge}
-      audience="teachers"
       wide={wide}
-      large={large}
+      meta={q ? (g) => goodFor(moments, g) : undefined}
     />
   )
   if (q) return shown.length ? grid : <p className="empty">{named.length ? 'No games with that name match those filters.' : 'No games with that name yet.'}</p>

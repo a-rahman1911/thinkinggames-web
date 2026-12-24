@@ -2,7 +2,7 @@
 
 import { readSaved, useSaved, writeSaved } from './store'
 import { gameSaved, track, type CardWhere } from '@/lib/analytics'
-import { toggleId } from '@/lib/saved'
+import { SAVE_LABEL, toggleId } from '@/lib/saved'
 
 /**
  * Saved list (test, round 8): the toggle in a game card's footer, right before the game button.
@@ -34,7 +34,7 @@ export function SaveButton({
         writeSaved(toggleId(readSaved(), game._id))
       }}
     >
-      {saved ? '✓ On my list' : '+ My list'}
+      {saved ? '✓ On my list' : SAVE_LABEL}
     </button>
   )
 }

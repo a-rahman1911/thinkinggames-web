@@ -12,10 +12,10 @@ import { SavedList } from './saved/SavedList'
 import { IdeaStrip } from './ideas/IdeaStrip'
 import { useFilterPanel, useKeepBar } from './library-hooks'
 import { Nudge, NudgeStatus } from './quiet/Nudge'
-import { QuietParents } from './quiet/QuietParents'
 import { SearchParents } from './quiet/SearchParents'
 import { Steps } from './quiet/Steps'
-import { NO_CARDS, useListVisit } from './quiet/visit'
+import { StepsTop } from './quiet/StepsTop'
+import { NO_CARDS, noteFiltered, useListVisit } from './quiet/visit'
 import { canKeepList } from './saved/store'
 import { useMedia } from './useMedia'
 import type { IdeasForPage } from './ideas/load'
@@ -34,16 +34,15 @@ import {
   type FacetKey,
   type Selection,
 } from '@/lib/derive'
-import { challengeSlot, pageLayout, showsNudge, showsSteps } from '@/lib/page-layout'
+import { challengeSlot, isStepsPage, pageLayout, showsNudge, showsSteps } from '@/lib/page-layout'
 import { cardKey } from '@/lib/quiet'
 import type { AudienceGame, ParentsData } from '@/sanity/types'
 
 type Props = { data: ParentsData; savedList?: SavedListData; ideas?: IdeasForPage }
 
-/** The Parents page in the layout Studio asks for. "Quiet line" (round 26) and "Search in the middle" (round 28) are their own views; the other two are below. */
+/** The Parents page in the layout Studio asks for. "Search in the middle" (round 28) is its own view; the others are below. */
 export function ParentsView(props: Props) {
   const layout = pageLayout(props.data.page?.layout)
-  if (layout === 'quiet') return <QuietParents {...props} />
   if (layout === 'searchFirst') return <SearchParents {...props} />
   return <Library {...props} />
 }
@@ -53,14 +52,16 @@ function Library({ data, savedList, ideas }: Props) {
   // Round 23: "Page layout" in Studio. Classic (empty) is the page as before; games first moves the Challenge into the
   // list. Events sent from this page carry it as `layout` (lib/analytics.ts), so it is noted before any of them.
   const layout = pageLayout(page?.layout)
-  const gamesFirst = layout === 'gamesFirst'
+  const stepsPage = isStepsPage(layout) ? layout : null
+  const classic = layout === 'classic'
   // Round 27: the steps and the nudge in "Games first", each with its own switch. Without a saved list there is neither.
   // A browser that cannot keep a list gets the subline back once the page hydrates; its events never say `steps`.
-  const stepsOn = !!savedList && showsSteps(page)
-  const nudgeOn = !!savedList && showsNudge(page)
-  notePageLayout('parents', layout, stepsOn && canKeepList())
+  // Round 29: "Steps as one line" and "Steps are the header" always have both, and never say `steps`.
+  const stepsOn = !!savedList && (!!stepsPage || showsSteps(page))
+  const nudgeOn = !!savedList && (!!stepsPage || showsNudge(page))
+  notePageLayout('parents', layout, stepsOn && !stepsPage && canKeepList())
   const space = 'clamp(24px,3vw,32px)'
-  // Games first: the Challenge card comes after the 6th game from 641px, after the 4th up to 640px (lib/page-layout.ts).
+  // Every layout here but classic: the Challenge card comes after the 6th game from 641px, after the 4th up to 640px (lib/page-layout.ts).
   // The server renders it after the 6th; on a phone it moves up as the page hydrates, far below the first screen.
   const wide = useMedia(ABOVE_PHONE, true)
   // Featured (for parents) first, then A to Z, with the parents overrides folded in (lib/derive.ts; the page's
@@ -128,6 +129,7 @@ function Library({ data, savedList, ideas }: Props) {
     const selected = !cur.includes(value)
     const next = { ...sel, [group]: selected ? [...cur, value] : cur.filter((x) => x !== value) }
     setSel(next)
+    noteUse()
     const gr = groups.find((g) => g.key === group)
     track('filter_applied', {
       page: 'parents',
@@ -142,6 +144,10 @@ function Library({ data, savedList, ideas }: Props) {
   const nudgeable = useMemo(() => (!nudgeOn ? null : q ? NO_CARDS : new Map(results.map((g) => [cardKey('parents', g), g]))), [nudgeOn, q, results])
   const { canSave, visit, nudged, listed } = useListVisit('parents', games, savedList, nudgeable, stepsOn || nudgeOn)
   const steps = stepsOn && canSave
+  // Round 29: a filter or the search used ticks step 1 ("Filter by age or skill"), but not in "Games first".
+  const noteUse = () => {
+    if (stepsPage && steps) noteFiltered()
+  }
   const active = groups.flatMap((gr) =>
     (sel[gr.key] || []).map((value) => ({
       group: gr.key,
@@ -151,7 +157,7 @@ function Library({ data, savedList, ideas }: Props) {
   )
   const hasFilters = active.length > 0 || !!q
 
-  // The game cards, with the Challenge card (games first) at its place among the games shown: one copy, placed in the
+  // The game cards, with the Challenge card (not in classic) at its place among the games shown: one copy, placed in the
   // markup, so the Tab order and screen readers follow what is on screen. Not shown while a search text is entered.
   const cards = results.map((g, i) => (
     <ParentGameCard
@@ -163,7 +169,7 @@ function Library({ data, savedList, ideas }: Props) {
       nudge={g === nudged ? <Nudge /> : undefined}
     />
   ))
-  const slot = gamesFirst && showChallenge(page?.challenge) ? challengeSlot(results.length, wide, !!q) : null
+  const slot = !classic && showChallenge(page?.challenge) ? challengeSlot(results.length, wide, !!q) : null
   if (slot !== null && page?.challenge) cards.splice(slot, 0, <ChallengeCard key="challenge" data={page.challenge} audience="parents" />)
   const clearAll = () => {
     beforeChange()
@@ -172,17 +178,21 @@ function Library({ data, savedList, ideas }: Props) {
   }
 
   return (
-    <div style={{ '--accent': 'var(--parent)', '--accent-light': 'var(--parent-light)' } as React.CSSProperties}>
+    <div className={stepsPage ? 'steps-page parents' : undefined} style={{ '--accent': 'var(--parent)', '--accent-light': 'var(--parent-light)' } as React.CSSProperties}>
       <Header current="parents" ideasLabel={ideas?.navLabel} />
 
-      <section className="wrap hero">
-        <h1>
-          <Highlight text={page?.headline} highlight={page?.highlight} />
-        </h1>
-        {steps ? <Steps audience="parents" page={page} visit={visit} listed={listed} /> : page?.subline && <p>{page.subline}</p>}
-      </section>
+      {stepsPage ? (
+        <StepsTop layout={stepsPage} audience="parents" page={page} steps={steps} visit={visit} listed={listed} />
+      ) : (
+        <section className="wrap hero">
+          <h1>
+            <Highlight text={page?.headline} highlight={page?.highlight} />
+          </h1>
+          {steps ? <Steps layout="gamesFirst" audience="parents" page={page} visit={visit} listed={listed} /> : page?.subline && <p>{page.subline}</p>}
+        </section>
+      )}
 
-      {!gamesFirst && (
+      {classic && (
         <div className="wrap" style={{ paddingTop: space }}>
           <ChallengeBanner data={page?.challenge} audience="parents" />
         </div>
@@ -286,6 +296,7 @@ function Library({ data, savedList, ideas }: Props) {
                 onChange={(e) => {
                   beforeChange()
                   setQuery(e.target.value)
+                  if (e.target.value.trim()) noteUse()
                 }}
                 placeholder={page?.searchPlaceholder || 'Search games by name'}
               />

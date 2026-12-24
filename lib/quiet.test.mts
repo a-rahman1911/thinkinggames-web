@@ -1,72 +1,112 @@
-// The quiet layout (round 26): its texts, the steps' ticks, a card's small line, the Teachers tabs and the nudge's rules.
+// The texts of the layouts, the steps' ticks, the Teachers tabs and the nudge's rules.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   NEW_VISIT,
-  QUIET_DEFAULTS,
+  HEADER_DEFAULTS,
+  MOMENTS_DEFAULTS,
+  SEARCH_DEFAULTS,
+  STEP_DEFAULTS,
   TAB_FIT,
   cardKey,
-  cardLine,
   firstTab,
+  headerTexts,
+  momentsTexts,
   parseVisit,
-  quietTexts,
+  searchTexts,
+  stepTexts,
   stepTicks,
   tabFit,
   tabForKey,
   visitBack,
   visitClosed,
+  visitFiltered,
   visitLeft,
   visitOpened,
   visitPicked,
   visitValue,
   type Visit,
 } from './quiet.ts'
+import { SAVE_LABEL } from './saved.ts'
 
-test('quietTexts: the defaults when Studio has nothing, spaces only, or no page', () => {
-  assert.deepEqual(quietTexts('parents', null), {
-    headline: 'Thinking games for your kid',
-    highlight: 'kid',
-    steps: ['Find a game', 'Add it to your list', 'Send the list to yourself'],
+test('stepTexts: each layout has its own defaults; games first keeps round 27\'s', () => {
+  const tap = 'Tap + My list on games you like'
+  const send = 'Send the list to yourself'
+  assert.deepEqual(STEP_DEFAULTS, {
+    stepsLine: { parents: ['Filter by age or skill', tap, send], teachers: ['Open a moment', tap, send] },
+    searchFirst: { parents: ['Find a game', tap, send], teachers: ['Pick a moment', tap, send] },
+    gamesFirst: { parents: ['Find a game', 'Add it to your list', send], teachers: ['Pick a moment', 'Add to your list', send] },
   })
-  assert.deepEqual(quietTexts('teachers', { quietHeadline: '  ', quietStep1: null }), {
-    headline: 'Thinking games for your class',
-    highlight: 'class',
-    steps: ['Pick a moment', 'Add to your list', 'Send the list to yourself'],
-  })
-  for (const d of Object.values(QUIET_DEFAULTS)) assert.ok(d.quietHeadline.includes(d.quietHighlight))
+  assert.ok(tap.includes(SAVE_LABEL))
+  for (const page of [null, undefined, {}, { quietStep1: ' ', quietStep2: null, quietStep3: '' }]) assert.deepEqual(stepTexts('stepsLine', 'parents', page), STEP_DEFAULTS.stepsLine.parents)
 })
 
-test('quietTexts: what Studio has wins, field by field', () => {
-  const t = quietTexts('parents', { quietHeadline: ' Games that think ', quietStep2: 'Keep it' })
-  assert.equal(t.headline, 'Games that think')
-  assert.deepEqual(t.steps, ['Find a game', 'Keep it', 'Send the list to yourself'])
+test('stepTexts: a step typed in Studio is used in all of the layouts, the others keep their defaults', () => {
+  for (const layout of ['stepsLine', 'searchFirst', 'gamesFirst'] as const) {
+    const d = STEP_DEFAULTS[layout].teachers
+    assert.deepEqual(stepTexts(layout, 'teachers', { quietStep2: ' Keep it ' }), [d[0], 'Keep it', d[2]])
+  }
+})
+
+test('the headlines: the defaults when Studio has nothing or only spaces', () => {
+  assert.deepEqual(searchTexts('parents', null), { headline: 'Thinking games for your kid', highlight: 'kid' })
+  assert.deepEqual(searchTexts('teachers', { quietHeadline: '  ' }), { headline: 'Thinking games for your class', highlight: 'class' })
+  // The live document has a single space here (read 2026-12-24).
+  assert.deepEqual(momentsTexts({ momentsHeading: ' ' }), { headline: "What's the moment?", highlight: 'moment?', subline: 'Free games for every part of the school day.' })
+  assert.equal(headerTexts('parents', null).label, 'Every game is free')
+  assert.equal(headerTexts('teachers', { stepsHeader: {} }).steps[0].title, 'Open a moment')
+  for (const d of [...Object.values(HEADER_DEFAULTS)]) assert.ok(d.headline.includes(d.highlight))
+  for (const d of Object.values(SEARCH_DEFAULTS)) assert.ok(d.quietHeadline.includes(d.quietHighlight))
+  assert.ok(MOMENTS_DEFAULTS.momentsHeading.includes(MOMENTS_DEFAULTS.momentsHighlight))
+})
+
+test('a default highlight is only used with its default headline; a typed one always is', () => {
+  assert.equal(searchTexts('parents', { quietHeadline: 'Games for kids' }).highlight, undefined)
+  assert.equal(searchTexts('parents', { quietHeadline: 'Games your kid will like' }).highlight, undefined)
+  assert.equal(searchTexts('parents', { quietHeadline: 'Games that think', quietHighlight: 'think' }).highlight, 'think')
+  assert.equal(searchTexts('parents', { quietHighlight: 'games' }).highlight, 'games')
+  assert.equal(searchTexts('parents', { quietHeadline: ' Thinking games for your kid ' }).highlight, 'kid')
+  assert.equal(momentsTexts({ momentsHeading: 'Pick your moment?' }).highlight, undefined)
+  assert.equal(headerTexts('parents', { stepsHeader: { headline: 'Three steps.' } }).highlight, undefined)
+})
+
+test('headerTexts: what Studio has wins, field by field', () => {
+  const t = headerTexts('teachers', { stepsHeader: { label: 'Free', step2Text: ' Tap it. ' } })
+  assert.equal(t.label, 'Free')
+  assert.deepEqual(t.steps[1], { title: 'Keep what fits', text: 'Tap it.' })
+  assert.equal(t.headline, HEADER_DEFAULTS.teachers.headline)
 })
 
 test('stepTicks: a game opened ticks 1, a game on the list ticks 1 and 2, nothing ticks 3', () => {
   const opened = visitOpened(NEW_VISIT, 'g1', null)
   for (const a of ['parents', 'teachers'] as const) {
-    assert.deepEqual(stepTicks(a, NEW_VISIT, 0), [false, false, false])
-    assert.deepEqual(stepTicks(a, opened, 0), [true, false, false])
-    assert.deepEqual(stepTicks(a, NEW_VISIT, 1), [true, true, false])
-    assert.deepEqual(stepTicks(a, opened, 5), [true, true, false])
+    assert.deepEqual(stepTicks('gamesFirst', a, NEW_VISIT, 0), [false, false, false])
+    assert.deepEqual(stepTicks('gamesFirst', a, opened, 0), [true, false, false])
+    assert.deepEqual(stepTicks('gamesFirst', a, NEW_VISIT, 1), [true, true, false])
+    assert.deepEqual(stepTicks('gamesFirst', a, opened, 5), [true, true, false])
   }
 })
 
 test('stepTicks: a moment picked ticks step 1 on Teachers only, also after a reload', () => {
   const picked = visitPicked(NEW_VISIT)
-  assert.deepEqual(stepTicks('teachers', picked, 0), [true, false, false])
-  assert.deepEqual(stepTicks('teachers', parseVisit(visitValue(picked)), 0), [true, false, false])
-  assert.deepEqual(stepTicks('parents', picked, 0), [false, false, false])
+  assert.deepEqual(stepTicks('stepsLine', 'teachers', picked, 0), [true, false, false])
+  assert.deepEqual(stepTicks('stepsLine', 'teachers', parseVisit(visitValue(picked)), 0), [true, false, false])
+  assert.deepEqual(stepTicks('stepsLine', 'parents', picked, 0), [false, false, false])
 })
 
-test('cardLine: site, ages for parents, minutes for teachers, and always the cost', () => {
-  const g = { site: 'PBS KIDS', ageFrom: 5, ageTo: 7, minutes: '5-10', cost: 'Paid' }
-  assert.equal(cardLine(g, 'parents'), 'PBS KIDS · Ages 5-7 · Paid')
-  assert.equal(cardLine(g, 'teachers'), 'PBS KIDS · 5-10 min · Paid')
-  assert.equal(cardLine({ ...g, ageTo: 5 }, 'parents'), 'PBS KIDS · Age 5 · Paid')
-  assert.equal(cardLine({ site: 'X', cost: 'Free' }, 'teachers'), 'X · Free')
-  assert.equal(cardLine({ cost: 'Free trial' }, 'parents'), 'Free trial')
+test('stepTicks, round 29: a filter or a search used ticks step 1 on Parents, in the three new layouts only', () => {
+  const used = visitFiltered(NEW_VISIT)
+  for (const layout of ['stepsLine', 'stepsHeader', 'searchFirst'] as const) {
+    assert.deepEqual(stepTicks(layout, 'parents', used, 0), [true, false, false], layout)
+    assert.deepEqual(stepTicks(layout, 'parents', parseVisit(visitValue(used)), 0), [true, false, false], layout)
+    assert.deepEqual(stepTicks(layout, 'teachers', used, 0), [false, false, false], layout)
+  }
+  assert.deepEqual(stepTicks('gamesFirst', 'parents', used, 0), [false, false, false])
+  // Nothing about it is stored until it is used, so what "Games first" stores is unchanged. It does not touch the nudge.
+  assert.equal(visitValue(NEW_VISIT), '{"opened":false,"picked":false}')
+  assert.equal(visitBack(visitLeft(used), () => true, () => false).showing, null)
+  assert.equal(visitFiltered(used), used)
 })
 
 test('firstTab: the moment Studio opens on load; one is always open', () => {

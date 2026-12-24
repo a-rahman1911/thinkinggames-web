@@ -2,7 +2,7 @@ import type { SanityImageSource } from '@sanity/image-url/lib/types/types'
 import type { PortableTextBlock } from 'next-sanity'
 import type { GameFacts, Resolved } from '@/lib/derive'
 import type { IdeaAudience } from '@/lib/ideas'
-import type { QuietFields } from '@/lib/quiet'
+import type { TopFields } from '@/lib/quiet'
 
 export type Link = { label: string; url: string }
 /** The SEO fields of a page (round 19 added the share picture). */
@@ -40,13 +40,12 @@ export type WelcomePopup = {
 } | null
 
 export type TeachersPage =
-  | (Hero & QuietFields & {
+  | (Hero & TopFields & {
       searchPlaceholder?: string
       challenge?: Challenge
-      momentsHeading?: string
       momentsSub?: string
       defaultOpen?: number
-      /** Round 23: "Page layout". `classic` (or empty), `gamesFirst`, `quiet` or `searchFirst`; lib/page-layout.ts reads it. */
+      /** Round 23: "Page layout". `classic` (or empty), `stepsLine`, `stepsHeader`, `searchFirst` or `gamesFirst`; lib/page-layout.ts reads it. */
       layout?: string
       /** Round 27: the switches of `gamesFirst` (showsSteps, showsNudge). */
       showSteps?: boolean
@@ -54,8 +53,8 @@ export type TeachersPage =
     })
   | null
 
-/** `layout` (round 23): "Page layout", `classic` (or empty), `gamesFirst`, `quiet` or `searchFirst`; `showSteps` and `showNudge` (round 27) are switches of `gamesFirst`. lib/page-layout.ts reads them. */
-export type ParentsPage = (Hero & QuietFields & { challenge?: Challenge; searchPlaceholder?: string; emptyText?: string; layout?: string; showSteps?: boolean; showNudge?: boolean }) | null
+/** `layout` (round 23): "Page layout", `classic` (or empty), `stepsLine`, `stepsHeader`, `searchFirst` or `gamesFirst`; `showSteps` and `showNudge` (round 27) are switches of `gamesFirst`. lib/page-layout.ts reads them. */
+export type ParentsPage = (Hero & TopFields & { challenge?: Challenge; searchPlaceholder?: string; emptyText?: string; layout?: string; showSteps?: boolean; showNudge?: boolean }) | null
 
 export type Moment = { _id: string; title: string; blurb?: string; games?: Game[] | null }
 

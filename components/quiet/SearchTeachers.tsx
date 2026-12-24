@@ -7,8 +7,8 @@ import type { SavedListData } from '../saved/load'
 import { useMedia } from '../useMedia'
 import { CountLine } from './CountLine'
 import { MomentTabs } from './MomentTabs'
-import { FiltersToggle, QuietPanel, ticked } from './QuietFilters'
-import { QuietPage } from './QuietPage'
+import { FilterPanel, FiltersToggle, ticked } from './FilterPanel'
+import { SearchPage } from './SearchPage'
 import { SearchTop } from './SearchTop'
 import { TeachersResults } from './TeachersResults'
 import { useTeachersGames } from './useTeachersGames'
@@ -16,7 +16,7 @@ import { notePageLayout } from '@/lib/analytics'
 import { ABOVE_PHONE } from '@/lib/breakpoints'
 import type { TeachersData } from '@/sanity/types'
 
-/** The Teachers page in "Search in the middle" (round 28). The moments, filters and events are those of ./QuietTeachers.tsx. */
+/** The Teachers page in "Search in the middle" (round 28). The moments, filters and events are those of ../TeachersView.tsx. */
 export function SearchTeachers({ data, savedList, ideas }: { data: TeachersData; savedList?: SavedListData; ideas?: IdeasForPage }) {
   const { page } = data
   notePageLayout('teachers', 'searchFirst')
@@ -28,16 +28,16 @@ export function SearchTeachers({ data, savedList, ideas }: { data: TeachersData;
   const on = ticked(filters)
 
   return (
-    <QuietPage audience="teachers" searchFirst ideas={ideas} brands={data.brands} savedList={savedList} games={allGames} nudged={nudged}>
+    <SearchPage audience="teachers" ideas={ideas} brands={data.brands} savedList={savedList} games={allGames} nudged={nudged}>
       <SearchTop audience="teachers" page={page} steps={canSave && !q} visit={visit} listed={listed} query={query} onQuery={setQuery}>
         {/* A search looks in every moment, so no tab is the chosen one then. */}
         {!q && <MomentTabs moments={moments} open={open} pick={pick} />}
       </SearchTop>
 
       <main className="wrap q-main">
-        <QuietPanel
+        <FilterPanel
           {...filters}
-          everyWidth
+          side
           open={panelOpen}
           close={() => setPanelOpen(false)}
           toggleRef={toggleRef}
@@ -55,10 +55,10 @@ export function SearchTeachers({ data, savedList, ideas }: { data: TeachersData;
             </CountLine>
             <FiltersToggle on={on} panelOpen={panelOpen} openPanel={() => setPanelOpen(true)} toggleRef={toggleRef} />
           </div>
-          <TeachersResults found={found} challenge={page?.challenge} wide={wide} large />
+          <TeachersResults found={found} challenge={page?.challenge} wide={wide} />
           <BackToTop />
         </div>
       </main>
-    </QuietPage>
+    </SearchPage>
   )
 }

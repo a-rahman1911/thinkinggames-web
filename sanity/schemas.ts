@@ -1,7 +1,7 @@
-import { defineArrayMember, defineField, defineType } from 'sanity'
+import { defineArrayMember, defineField, defineType, useFormValue, type StringInputProps } from 'sanity'
 import { AD_ID_HINTS, isAdIdValue, type AdIdField } from '../lib/ad-ids'
-import { PAGE_LAYOUTS, pageLayout, usesQuietTexts, usesStepTexts, type GamesFirstSwitches } from '../lib/page-layout'
-import { QUIET_DEFAULTS, type QuietFields } from '../lib/quiet'
+import { PAGE_LAYOUTS, pageLayout, usesHeaderTexts, usesMomentsTop, usesSearchTexts, usesStepTexts, type GamesFirstSwitches } from '../lib/page-layout'
+import { HEADER_DEFAULTS, HEADER_KEYS, MOMENTS_DEFAULTS, SEARCH_DEFAULTS, STEP_DEFAULTS, type HeaderKey, type StepsLayout } from '../lib/quiet'
 import { BADGE_KINDS, COSTS, FEELS, GRADES, MINUTES, PLATFORMS, PLAYERS } from '../lib/derive'
 
 export const SINGLETONS = [
@@ -92,11 +92,11 @@ const layoutField = defineField({
   type: 'string',
   initialValue: 'classic',
   description:
-    'Games first: the Thinking Challenge moves into the list of games (on Teachers, after the moments). Quiet line: a short headline and three steps at the top, set in the fields below. Search in the middle: the same texts, with a big search box and large pictures. In both, the headline, highlight and subline above are kept but not shown.',
+    'Steps as one line: a headline and three steps in one row, then the games. Steps are the header: the same page with the steps as three large boxes. Search in the middle: a big search box, then the games. In all three the Thinking Challenge is inside the list, and the steps need "Saved list (test)" on in Site settings. Empty: the Challenge band above the games.',
   options: { list: PAGE_LAYOUTS, layout: 'radio' },
 })
 
-// Round 27: "Games first" can have the steps and the nudge of "Quiet line". No initial value: empty means off.
+// Round 27: the switches of "Games first" for the steps and the nudge, which the newer layouts always have. No initial value: empty means off.
 const gamesFirstFields = [
   defineField({
     name: 'showSteps',
@@ -114,38 +114,105 @@ const gamesFirstFields = [
   }),
 ]
 
-// Round 26: the texts of the "Quiet line" layout, also used by "Search in the middle" (round 28), shown only while one
-// of them is chosen; the three steps also in "Games first"
-// with "Show the three steps" on (round 27). An empty one uses its default (lib/quiet.ts), which Studio shows in the
-// empty field, so nothing has to be filled in.
-const quietFields = (audience: 'teachers' | 'parents') => {
-  const field = (name: keyof QuietFields, title: string, description?: string) =>
-    defineField({
-      name,
-      title,
-      type: 'string',
-      description,
-      placeholder: QUIET_DEFAULTS[audience][name],
-      hidden: ({ document }) => !(name === 'quietHeadline' || name === 'quietHighlight' ? usesQuietTexts : usesStepTexts)(document as GamesFirstSwitches | undefined),
-    })
-  return [
-    field('quietHeadline', 'Quiet headline', 'Quiet line and Search in the middle only. Empty: the text shown in grey.'),
-    field('quietHighlight', 'Quiet highlight', 'Words from the quiet headline to highlight. Must match its text exactly.'),
-    field('quietStep1', 'Step 1'),
-    field('quietStep2', 'Step 2'),
-    field('quietStep3', 'Step 3', 'Shown in bold.'),
-  ]
+// The texts of the layouts (rounds 26 to 29), each shown only while a layout that uses it is chosen. An empty one uses its
+// default (lib/quiet.ts), which Studio shows in the empty field, so nothing has to be filled in. The stored names of the
+// first five are from round 26's "Quiet line", which is gone; they stay so that a stored text is not lost.
+type PageDoc = GamesFirstSwitches | undefined
+const shownFor =
+  (uses: (page: PageDoc) => boolean) =>
+  ({ document }: { document?: unknown }) =>
+    !uses(document as PageDoc)
+
+const STEP_LAYOUTS: [StepsLayout, string][] = [
+  ['stepsLine', 'Steps as one line'],
+  ['searchFirst', 'Search in the middle'],
+  ['gamesFirst', 'Games first'],
+]
+
+const stepField = (audience: 'teachers' | 'parents', i: 0 | 1 | 2) => {
+  /** The empty field shows the default of the layout chosen now: each has its own. */
+  const StepInput = (props: StringInputProps) => {
+    const layout = pageLayout(useFormValue(['layout']))
+    const defaults = STEP_DEFAULTS[layout as StepsLayout] || STEP_DEFAULTS.stepsLine
+    return props.renderDefault({ ...props, elementProps: { ...props.elementProps, placeholder: defaults[audience][i] } })
+  }
+  return defineField({
+    name: `quietStep${i + 1}`,
+    title: `Step ${i + 1}`,
+    type: 'string',
+    description: `A text typed here is used in every layout with a row of steps. Empty, each layout has its own: ${STEP_LAYOUTS.map(([l, title]) => `${title}: "${STEP_DEFAULTS[l][audience][i]}"`).join('. ')}.`,
+    placeholder: STEP_DEFAULTS.stepsLine[audience][i],
+    components: { input: StepInput },
+    hidden: shownFor(usesStepTexts),
+  })
 }
 
-const heroFields = [
-  defineField({ name: 'headline', type: 'string', validation: (r) => r.required() }),
+const HEADER_TITLES: Record<HeaderKey, string> = {
+  label: 'Small line',
+  headline: 'Headline',
+  highlight: 'Highlight',
+  step1Title: 'Step 1: title',
+  step1Text: 'Step 1: text',
+  step2Title: 'Step 2: title',
+  step2Text: 'Step 2: text',
+  step3Title: 'Step 3: title',
+  step3Text: 'Step 3: text',
+}
+const HEADER_NOTES: Partial<Record<HeaderKey, string>> = {
+  label: 'In small capitals above the headline.',
+  highlight: 'Words from the headline to highlight. Must match its text exactly. The default is only used with the default headline.',
+}
+
+const layoutTexts = (audience: 'teachers' | 'parents') => [
   defineField({
-    name: 'highlight',
+    name: 'quietHeadline',
+    title: 'Search headline',
     type: 'string',
-    description: 'Words from the headline to highlight. Must match the headline text exactly.',
+    description: 'Search in the middle only.',
+    placeholder: SEARCH_DEFAULTS[audience].quietHeadline,
+    hidden: shownFor(usesSearchTexts),
   }),
-  defineField({ name: 'subline', type: 'text', rows: 2 }),
+  defineField({
+    name: 'quietHighlight',
+    title: 'Search highlight',
+    type: 'string',
+    description: 'Search in the middle only. Words from the search headline to highlight. Must match its text exactly. The default is only used with the default headline.',
+    placeholder: SEARCH_DEFAULTS[audience].quietHighlight,
+    hidden: shownFor(usesSearchTexts),
+  }),
+  stepField(audience, 0),
+  stepField(audience, 1),
+  stepField(audience, 2),
+  defineField({
+    name: 'stepsHeader',
+    title: 'Steps are the header: texts',
+    type: 'object',
+    description: 'The top of the page in "Steps are the header". An empty field uses the text shown in grey.',
+    options: { collapsible: true, collapsed: false },
+    hidden: shownFor(usesHeaderTexts),
+    fields: HEADER_KEYS.map((key) => defineField({ name: key, title: HEADER_TITLES[key], type: 'string', description: HEADER_NOTES[key], placeholder: HEADER_DEFAULTS[audience][key] })),
+  }),
 ]
+
+// Which layouts show the usual headline: on Parents also "Steps as one line".
+const heroFields = (audience: 'teachers' | 'parents') => {
+  const line = audience === 'parents' ? 'Steps as one line, ' : ''
+  const where = `Shown in: ${line}Games first, Challenge band above the games, and Steps are the header while "Saved list (test)" is off. Also on the share picture.`
+  return [
+    defineField({ name: 'headline', type: 'string', description: where, validation: (r) => r.required() }),
+    defineField({
+      name: 'highlight',
+      type: 'string',
+      description: `Words from the headline to highlight. Must match the headline text exactly. ${where}`,
+    }),
+    defineField({
+      name: 'subline',
+      type: 'text',
+      rows: 2,
+      description: 'Shown in: Challenge band above the games, Games first with its steps off, and Steps are the header while "Saved list (test)" is off.',
+    }),
+  ]
+}
 
 const siteSettings = defineType({
   name: 'siteSettings',
@@ -263,16 +330,38 @@ const teachersPage = defineType({
   title: 'Teachers page',
   type: 'document',
   fields: [
-    ...heroFields,
+    ...heroFields('teachers'),
     defineField({ name: 'searchPlaceholder', type: 'string', initialValue: 'Search games by name' }),
     layoutField,
     ...gamesFirstFields,
-    ...quietFields('teachers'),
+    ...layoutTexts('teachers'),
     defineField({ name: 'challenge', type: 'challenge' }),
-    defineField({ name: 'momentsHeading', type: 'string', initialValue: "What's the moment?" }),
+    defineField({
+      name: 'momentsHeading',
+      type: 'string',
+      initialValue: MOMENTS_DEFAULTS.momentsHeading,
+      placeholder: MOMENTS_DEFAULTS.momentsHeading,
+      description: 'Steps as one line: this is the headline of the page. Games first and Challenge band above the games: the heading above the moments. Not shown in the other layouts.',
+    }),
+    defineField({
+      name: 'momentsHighlight',
+      type: 'string',
+      placeholder: MOMENTS_DEFAULTS.momentsHighlight,
+      description: 'Steps as one line only. Words from the moments heading to highlight. Must match its text exactly. The default is only used with the default heading.',
+      hidden: shownFor(usesMomentsTop),
+    }),
+    defineField({
+      name: 'stepsLineSub',
+      title: 'Subline under the moments heading',
+      type: 'string',
+      placeholder: MOMENTS_DEFAULTS.stepsLineSub,
+      description: 'Steps as one line only.',
+      hidden: shownFor(usesMomentsTop),
+    }),
     defineField({
       name: 'momentsSub',
       type: 'string',
+      description: 'The line under the moments heading. Shown in: Games first, Challenge band above the games.',
       initialValue: 'Open one to see its games. Narrow them all at once with the filters.',
     }),
     defineField({
@@ -292,10 +381,10 @@ const parentsPage = defineType({
   title: 'Parents page',
   type: 'document',
   fields: [
-    ...heroFields,
+    ...heroFields('parents'),
     layoutField,
     ...gamesFirstFields,
-    ...quietFields('parents'),
+    ...layoutTexts('parents'),
     defineField({ name: 'challenge', type: 'challenge' }),
     defineField({ name: 'searchPlaceholder', type: 'string', initialValue: 'Search games by name' }),
     defineField({ name: 'emptyText', title: 'No results message', type: 'string', initialValue: 'Nothing matches all of those.' }),

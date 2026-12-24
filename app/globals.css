@@ -601,102 +601,32 @@ body:has(.welcome-backdrop) .to-top-track,body:has(.saved-backdrop) .to-top-trac
 body:has(.consent-wide) .to-top-track{display:none}
 /* ---- end back to top ---- */
 
-/* ---- Quiet line (round 26, Studio's "Page layout"; components/quiet). Remove this whole block to remove the layout's
-   styles. Everything is under .quiet, .hdr-quiet or a class of this layout's parts, so the other layouts do not change.
-   Round 27: "Games first" can show the steps (.q-steps), the nudge (.q-nudge, .btn-save.nudged) and the bar
-   (.saved-tray-quiet, .saved-send).
-   Phones up to 640px, tablets up to 1099px, computers from 1100px. ---- */
-/* Header: no line under it; the pills in one pale group, the current page filled in its colour */
-.hdr-quiet{border-bottom:0}
-.hdr-quiet .wrap{padding-block:12px 8px}
-.hdr-quiet .hdr-logo{min-height:44px;display:flex;align-items:center}
-.hdr-quiet .pills{align-items:center}
-.pill-group{display:flex;padding:4px;border-radius:999px;background:#f1f1f6}
-.pill-group .pill{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:0;color:var(--muted)}
-.pill-group .pill:hover,.pill-group .pill[aria-current="page"]{color:var(--ink)}
-.pill-group .pill:not([aria-current="page"]):hover{background:#fff}
-
-/* The headline and the steps */
-.q-top{display:flex;flex-direction:column;gap:14px;padding-top:12px}
-.q-top h1{font-size:34px;line-height:1.1;font-weight:800;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:break-word}
-.q-steps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:15px;line-height:1.3}
+/* ---- The steps, the nudge and the bar with "Send to yourself" (rounds 26 to 29; components/quiet). "Games first" uses
+   .q-steps, .q-nudge, .btn-save.nudged and .saved-tray-quiet; the rest is for the layouts below. ---- */
+.q-steps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:16px;line-height:1.3}
 .q-steps li{display:flex;align-items:center;gap:8px;min-width:0}
 .q-steps li:last-child{font-weight:800}
 .q-num{flex:none;width:28px;height:28px;border-radius:50%;background:#f1f1f6;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;line-height:1}
 .q-num.done{background:var(--accent)}
 .q-ready li:last-child .q-num{background:var(--accent-light)}
-@media (min-width:1100px){
-  .q-top{flex-direction:row;align-items:center;justify-content:space-between;gap:28px}
-  .q-top h1{flex:0 1 auto;min-width:0}
-  .q-top .q-steps{flex:0 0 auto;max-width:60%;justify-content:flex-end}
-}
-@media (min-width:1100px) and (max-width:1199px){
-  .q-top{gap:16px}
-  .q-top .q-steps{column-gap:12px;font-size:14px}
-  .q-top .q-steps li{gap:6px}
-}
-/* In "Games first" (round 27): in place of the subline, one row at every width but phones */
-.hero .q-steps{font-size:16px}
-
-.q-main{padding-block:16px clamp(64px,8vw,112px)}
-.q-main .results{gap:0}
-.q-main .chips{min-height:24px;margin-block:0 12px}
-.q-main .chips .link-btn{margin-left:4px}
-
-/* Search and filters: one row, which stays at the top of the screen on Parents (.q-bar) */
-.q-bar{position:sticky;top:0;z-index:5;margin-top:-8px;padding-block:8px;background:#fff}
-.q-row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
-.q-row .search{flex:1 1 280px;min-width:0;max-width:none;min-height:48px;padding:0 8px 0 18px;gap:14px}
-.q-row .search input{min-width:0;min-height:44px;padding:0;text-overflow:ellipsis}
-.q-toggle{display:none;align-items:center;min-height:48px;padding:8px 16px;border:2px solid var(--ink);border-radius:999px;background:#fff;font-size:15px;font-weight:700;white-space:nowrap;cursor:pointer}
-.q-toggle.on{background:var(--accent)}
-.q-menus{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
-.q-menus>.link-btn{min-height:44px;padding-inline:6px}
-.q-menu{position:relative}
-.q-menu-btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:8px 18px;border:2px solid transparent;border-radius:999px;background:#f1f1f6;font-size:15px;font-weight:700;white-space:nowrap;cursor:pointer}
-.q-menu-btn:hover,.q-menu-btn[aria-expanded="true"]{border-color:var(--ink)}
-.q-menu-btn.on{background:var(--accent-light)}
-.q-pop{position:absolute;z-index:6;top:calc(100% + 6px);left:0;width:max-content;min-width:220px;max-width:min(520px,calc(100vw - 2 * var(--pad-x)));padding:8px 18px;border:2px solid var(--ink);border-radius:20px;background:#fff;box-shadow:0 8px 24px rgba(30,30,78,.18)}
-/* A long group (Thinking skill) in two columns, so it fits under the row on a short screen */
-.q-pop.long{width:560px;max-width:calc(100vw - 2 * var(--pad-x));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
-.quiet .fopt[aria-pressed="true"] .fbox{background:var(--accent)}
-.quiet .chip,.quiet .chips .link-btn,.quiet .filters-head .link-btn{min-height:44px}
-.quiet .chip{background:var(--accent-light)}.quiet .chip:hover{background:var(--accent)}
-@media (min-width:641px){
-  /* No filters panel: the buttons are there instead */
-  .quiet .filters{display:none}
+/* Rounds 28 and 29: every step has the same weight and a pale circle, and a thin line joins each to the next while they are
+   all on one row (`data-fit`, set by components/quiet/Steps.tsx; before that, from 861px). */
+.steps-line{gap:8px 20px}
+.steps-line li,.steps-line li:last-child{font-weight:600}
+.steps-line .q-num:not(.done){background:var(--accent-light)}
+.steps-line li+li::before{content:"";display:none;flex:none;width:24px;height:2px;margin-right:4px;border-radius:1px;background:#c9cbd8}
+.steps-line[data-fit="yes"]{column-gap:12px}
+.steps-line[data-fit="yes"] li+li::before{display:block}
+@media (min-width:861px){
+  .steps-line:not([data-fit]){column-gap:12px}
+  .steps-line:not([data-fit]) li+li::before{display:block}
 }
 
-/* Teachers: the moments as tabs */
-.q-moments{display:flex;flex-direction:column;gap:14px}
-.q-tabs{position:relative;display:flex;flex-wrap:wrap;gap:8px}
-.q-tabs button{flex:none;min-height:44px;padding:8px var(--tab-pad,18px);border:0;border-radius:999px;background:#f1f1f6;font-size:15px;font-weight:700;white-space:nowrap;cursor:pointer}
-.q-tabs button:hover{background:var(--accent-light)}
-.q-tabs button[aria-selected="true"]{background:var(--ink);color:#fff}
-.q-found{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:44px}
-.q-found h2{font-size:22px;font-weight:800;letter-spacing:-.01em}
-.q-found .link-btn{min-height:44px;font-size:15px}
-
-/* Cards: pale, no border. Three to a row on computers, two on tablets, one on phones. The Challenge is one of them. */
-.quiet .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
-.q-card,.quiet .challenge-card,.quiet .challenge-card:hover{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;border:0;border-radius:20px;background:var(--soft)}
-.quiet .challenge-card,.quiet .challenge-card:hover{background:#fff1e9}
-.q-card-top,.quiet .challenge-card .card-top{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center}
-.q-card .thumb,.quiet .challenge-card .thumb{aspect-ratio:1/1;border-radius:14px}
-.q-card-text{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:break-word}
-.q-card h3{font-size:18px;font-weight:800;line-height:1.2}
-.q-card p{font-size:15px;line-height:1.35}
-.q-card .q-line{font-size:13px;font-weight:600;color:var(--muted)}
-.q-card .card-actions,.quiet .challenge-pills{flex:none;margin-top:auto}
-.quiet .challenge-pill{padding-inline:8px}
 /* The nudge */
 .q-nudge{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-left:12px;border-radius:12px;background:var(--orange-light);font-size:15px;font-weight:700;line-height:1.3}
 .q-nudge button{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;font-size:22px;line-height:1;cursor:pointer}
 .q-nudge button:hover{background:rgba(30,30,78,.08)}
 .btn-save.nudged{border-color:var(--orange);background:var(--orange);color:var(--ink)}
-@media (max-width:1099px){
-  .quiet .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 
 /* The bar at the bottom: "Send to yourself" filled, "View list" outlined. Its height is the other layouts' (60px), so the
    room kept for it by the footer and "Back to top" is right. */
@@ -711,19 +641,8 @@ body:has(.consent-wide) .to-top-track{display:none}
 .saved-tray-quiet .saved-count:hover{background:none;text-decoration-thickness:2px}
 
 @media (max-width:640px){
-  .hdr-quiet .pill-group .pill{padding:8px 12px}
-  .q-top{gap:12px;padding-top:8px}
-  .q-top h1{font-size:28px}
-  .q-steps{flex-direction:column;gap:8px;font-size:16px}
+  .q-steps{flex-direction:column;gap:8px}
   .q-steps li{gap:10px}
-  .q-row{flex-wrap:nowrap;gap:8px}
-  .q-row .search{flex:1 1 0;padding-left:16px}
-  .q-toggle{display:inline-flex}
-  .q-menus{display:none}
-  /* One row that scrolls sideways to the edges of the screen (its focus ring needs the room above and below) */
-  .q-tabs{flex-wrap:nowrap;gap:var(--tab-gap,8px);margin:-6px calc(-1 * var(--pad-x));padding:6px var(--pad-x);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:var(--pad-x)}
-  .q-tabs::-webkit-scrollbar{display:none}
-  .quiet .cards{grid-template-columns:minmax(0,1fr)}
   .saved-tray-quiet>div{padding:8px 8px 8px 14px}
 }
 /* The bar on narrow phones: the count wraps, so "Send to yourself" stays on the screen */
@@ -731,11 +650,81 @@ body:has(.consent-wide) .to-top-track{display:none}
   .saved-tray-quiet .saved-count{min-width:0;padding:2px;white-space:normal;text-align:left;line-height:1.2}
   .saved-tray-quiet .saved-send{flex:none}
 }
-/* ---- end quiet line ---- */
+/* The button that opens the filters panel (components/quiet/FilterPanel.tsx) */
+.q-toggle{display:none;align-items:center;min-height:44px;padding:8px 16px;border:2px solid var(--ink);border-radius:999px;background:#fff;font-size:15px;font-weight:700;white-space:nowrap;cursor:pointer}
+.q-toggle:hover,.q-toggle.on{background:var(--accent-light)}
+/* ---- end steps ---- */
 
-/* ---- Search in the middle (round 28, Studio's "Page layout"; components/quiet, Search*.tsx). Remove this whole block to
-   remove the layout's styles. The page is .quiet.search-first: it starts from the quiet block above and changes what is
-   below. Two games to a row on phones and narrow tablets, three from 860px, four from 1100px. ---- */
+/* ---- "Steps as one line" and "Steps are the header" (round 29, Studio's "Page layout"). The games-first page with the top
+   below, and the filters arranged differently on small screens. Everything is under .steps-page or .hero-boxes. ---- */
+/* The buttons of the cards in a row line up */
+.steps-page .cards .card-foot,.steps-page .cards .challenge-pills,.steps-page .row-foot{margin-top:auto}
+.steps-page .hero h1{overflow-wrap:break-word}
+.steps-page .fopt[aria-pressed="true"] .fbox{background:var(--accent)}
+.steps-page main .chip{min-height:44px}
+.steps-page main .link-btn:not(.fmore){display:inline-flex;align-items:center;min-height:44px}
+
+/* Steps are the header: a small line, the headline, and three pale boxes */
+.hero-boxes .hero-label{font-size:13px;line-height:1.4;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);max-width:none}
+.hero-boxes h1{font-size:48px;line-height:1.1}
+.step-boxes{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.step-boxes li{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:center;gap:8px 10px;padding:16px 18px;border-radius:16px;background:var(--soft);overflow-wrap:break-word}
+.step-boxes .q-num:not(.done){background:var(--accent-light)}
+.step-boxes strong{font-size:17px;line-height:1.25;font-weight:800}
+.hero .step-boxes p{grid-column:1/-1;max-width:none;font-size:15px;line-height:1.4}
+/* The pictures of the two buttons: the real ones' look, smaller. Nothing to press. */
+.step-picture{grid-column:1/-1;display:flex;pointer-events:none;user-select:none;-webkit-user-select:none}
+.step-picture :is(.btn-save,.saved-send){min-width:0;min-height:30px;padding:4px 12px;gap:6px;font-size:13px;line-height:1.2;cursor:default}
+.step-picture .saved-send{background:var(--ink);color:#fff}
+/* One box with three rows, without the pictures: on phones, and up to 860px where a text would take more than three lines */
+.step-boxes[data-fit="no"]{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px;border-radius:16px;background:var(--soft)}
+.step-boxes[data-fit="no"] li{gap:2px 12px;padding:0;border-radius:0;background:none}
+.step-boxes[data-fit="no"] .q-num{grid-row:1/3;align-self:start}
+.step-boxes[data-fit="no"] p{grid-column:2}
+.step-boxes[data-fit="no"] .step-picture{display:none}
+
+@media (max-width:860px){
+  .hero-boxes h1{font-size:40px}
+  /* Teachers: the search box and "Filters" in one row; the groups are in the panel */
+  .steps-page .toolbar{flex-flow:row nowrap;align-items:center;gap:8px;padding:12px}
+  .steps-page .toolbar .search{flex:1 1 0;min-width:0;max-width:none}
+  .steps-page .toolbar .search input{min-height:44px;padding-block:0;text-overflow:ellipsis}
+  /* The panel has the groups and "Clear all" */
+  .steps-page main .toolbar>:is(.seg,.link-btn:not(.fmore)){display:none}
+  .steps-page .toolbar .q-toggle{display:inline-flex;min-height:48px}
+}
+@media (min-width:861px){
+  .steps-page.teachers .filters{display:none}
+}
+@media (max-width:640px){
+  .hero-boxes{gap:10px}
+  .hero-boxes h1{font-size:32px}
+  .hero-boxes .hero-label{font-size:12px}
+  .step-boxes{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:4px;padding:16px;border-radius:16px;background:var(--soft)}
+  .step-boxes li{gap:2px 12px;padding:0;border-radius:0;background:none}
+  .step-boxes .q-num{grid-row:1/3;align-self:start}
+  .hero .step-boxes p{grid-column:2}
+  .step-picture{display:none}
+  .steps-page .toolbar{padding:0;border-radius:0;background:none}
+  /* Parents: "Filters" beside the search box. It is still the bar that sticks at the top, a white band as wide as the page:
+     it is pulled up behind the search box, which leaves room for the button at its right end and scrolls away over it. */
+  .steps-page .results{--toggle-w:84px}
+  .steps-page .results:has(.filters-toggle.on){--toggle-w:110px}
+  .steps-page .results .search.lg{position:relative;z-index:6;width:calc(100% - var(--toggle-w) - 8px);height:52px;padding:0 4px 0 14px}
+  .steps-page .results .search.lg input{padding:0;font-size:16px;text-overflow:ellipsis}
+  .steps-page .filters-bar{display:flex;justify-content:flex-end;margin-top:-80px}
+  .steps-page .filters-toggle{justify-content:center;width:var(--toggle-w);min-height:52px;padding:8px 4px;font-size:15px;white-space:nowrap}
+  .steps-page .toolbar .search{padding:0 4px 0 14px}
+  .steps-page .toolbar .q-toggle{min-height:48px;padding-inline:14px}
+}
+/* Narrow phones: no magnifier in the search box, so its words fit beside "Filters" */
+@media (max-width:389px){
+  .steps-page .search-icon{display:none}
+}
+/* ---- end steps pages ---- */
+
+/* ---- Search in the middle (round 28; components/quiet, Search*.tsx). Remove this whole block to remove the layout's
+   styles. The page is .search-first. ---- */
 /* The page does not move sideways when the filters panel hides the scroll bar */
 html:has(.search-first){scrollbar-gutter:stable}
 .s-top{display:flex;flex-direction:column;align-items:center;gap:16px;padding-top:48px}
@@ -743,8 +732,21 @@ html:has(.search-first){scrollbar-gutter:stable}
 .s-top .search{flex:none;width:100%;max-width:680px;height:64px;margin-top:4px;padding:0 12px 0 26px;gap:16px}
 .s-top .search input{height:44px;padding:0;font-size:18px;text-overflow:ellipsis}
 .s-top .q-tabs,.s-top .q-steps{justify-content:center}
-.search-first .q-toggle{display:inline-flex;min-height:44px;border:2px solid var(--ink);background:#fff}
-.search-first .q-toggle:hover,.search-first .q-toggle.on{background:var(--accent-light)}
+.search-first .q-toggle{display:inline-flex}
+.q-main{padding-block:16px clamp(64px,8vw,112px)}
+.q-main .results{gap:0}
+.search-first .fopt[aria-pressed="true"] .fbox{background:var(--accent)}
+.search-first .chip,.search-first .chips .link-btn,.search-first .filters-head .link-btn{min-height:44px}
+.search-first .chip{background:var(--accent-light)}.search-first .chip:hover{background:var(--accent)}
+.search-first .chips .link-btn{margin-left:4px}
+
+/* A row of choices: the Teachers moments as tabs, or the Parents ages */
+.q-tabs{position:relative;display:flex;flex-wrap:wrap;gap:8px}
+.q-tabs button{flex:none;min-height:44px;padding:8px var(--tab-pad,18px);border:0;border-radius:999px;background:#f1f1f6;font-size:15px;font-weight:700;white-space:nowrap;cursor:pointer}
+.q-tabs button:hover{background:var(--accent-light)}
+.q-tabs button[aria-selected="true"]{background:var(--ink);color:#fff}
+.search-first .q-tabs .q-toggle{border:2px solid var(--ink);background:#fff}
+.search-first .q-tabs .q-toggle:is(:hover,.on){background:var(--accent-light)}
 .s-top .q-tabs button[aria-pressed="true"]{background:var(--accent)}
 .s-top .q-tabs button:disabled{opacity:.4;cursor:default}
 
@@ -756,23 +758,23 @@ html:has(.search-first){scrollbar-gutter:stable}
 .search-first .results{overflow-anchor:none}
 .search-first .results .cards :is(a,button){scroll-margin-top:0}
 
-/* The games: a large square picture, the text, the buttons. No border or background. */
-.search-first .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 20px}
-.search-first .q-card,.search-first .challenge-card,.search-first .challenge-card:hover{padding:0;border-radius:0;background:none}
-.search-first .q-card-top,.search-first .challenge-card .card-top{display:flex;flex-direction:column;align-items:stretch;gap:12px}
-.search-first .q-card .thumb,.search-first .challenge-card .thumb{width:100%;border-radius:20px}
-.search-first .q-line span{display:inline-block}
-.search-first .q-card .card-actions{flex-wrap:wrap}
+/* The games: the page's usual cards. Parents three to a row from 1100px, two from 720px; Teachers two from 860px. */
+.search-first .cards{grid-template-columns:minmax(0,1fr)}
+.search-first .cards :is(.card-foot,.row-foot,.challenge-pills){margin-top:auto}
+@media (min-width:720px){
+  .search-first.parents .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media (min-width:860px){
-  .search-first .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .search-first.teachers .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (min-width:1100px){
-  .search-first .cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .search-first.parents .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 
 /* The filters panel from 641px: on the right, over the dimmed page (on phones it is full screen, as everywhere) */
 .s-dim{position:fixed;inset:0;z-index:49;background:rgba(22,22,61,.5)}
 @media (min-width:641px){
+  .search-first .filters{display:none}
   .search-first .filters.open{display:flex;position:fixed;inset:0 0 0 auto;z-index:50;width:420px;max-width:420px;max-height:none;margin:0;padding:0 28px;gap:24px;background:#fff;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:72px 96px}
   .search-first .filters.open::after{display:none}
   .search-first .filters.open .filters-head{position:sticky;top:0;z-index:1;width:auto;max-width:none;margin:0 -28px -12px;padding:16px 28px 12px;align-items:center;min-height:72px;background:#fff}
@@ -785,9 +787,10 @@ html:has(.search-first){scrollbar-gutter:stable}
   .s-top h1{font-size:34px;text-align:left}
   .s-top .search{height:56px;margin-top:2px;padding-left:20px}
   .s-top .search input{font-size:17px}
+  .s-top .q-steps{justify-content:flex-start}
+  /* One row that scrolls sideways to the edges of the screen (its focus ring needs the room above and below) */
+  .q-tabs{flex-wrap:nowrap;gap:var(--tab-gap,8px);margin:-6px calc(-1 * var(--pad-x));padding:6px var(--pad-x);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:var(--pad-x)}
+  .q-tabs::-webkit-scrollbar{display:none}
   .s-top .q-tabs{justify-content:flex-start}
-  .search-first .cards{gap:28px 12px}
-  .search-first .q-card .thumb,.search-first .challenge-card .thumb{border-radius:16px}
-  .search-first .card-actions{flex-direction:column;align-items:stretch;gap:8px}
 }
 /* ---- end search in the middle ---- */

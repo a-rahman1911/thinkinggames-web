@@ -1,8 +1,8 @@
-import { SearchBox } from './QuietFilters'
-import { QuietHeadline } from './QuietTop'
+import { Highlight } from '../Highlight'
+import { SearchBox } from './FilterPanel'
 import { Steps } from './Steps'
 import type { Audience } from '@/lib/audience'
-import type { QuietFields, Visit } from '@/lib/quiet'
+import { searchTexts, type TopFields, type Visit } from '@/lib/quiet'
 
 /**
  * The top of "Search in the middle" (round 28): the headline, a big search box, one row of choices (`children`: the ages
@@ -19,7 +19,7 @@ export function SearchTop({
   children,
 }: {
   audience: Audience
-  page?: (QuietFields & { searchPlaceholder?: string }) | null
+  page?: (TopFields & { searchPlaceholder?: string }) | null
   steps: boolean
   visit: Visit
   listed: number
@@ -27,12 +27,15 @@ export function SearchTop({
   onQuery: (q: string) => void
   children?: React.ReactNode
 }) {
+  const { headline, highlight } = searchTexts(audience, page)
   return (
     <section className="wrap s-top">
-      <QuietHeadline audience={audience} page={page} />
+      <h1>
+        <Highlight text={headline} highlight={highlight} />
+      </h1>
       <SearchBox query={query} onQuery={onQuery} placeholder={page?.searchPlaceholder || 'Search games by name'} />
       {children}
-      {steps && <Steps audience={audience} page={page} visit={visit} listed={listed} />}
+      {steps && <Steps layout="searchFirst" audience={audience} page={page} visit={visit} listed={listed} />}
     </section>
   )
 }

@@ -10,8 +10,7 @@ import { cardKey, firstTab } from '@/lib/quiet'
 import type { TeachersData } from '@/sanity/types'
 
 /**
- * The Teachers moments with their search, filters, saved list and nudge, for "Quiet line" and "Search in the middle"
- * (taken out of ./QuietTeachers.tsx in round 28).
+ * The Teachers moments with their search, filters, saved list and nudge, for "Search in the middle".
  */
 export function useTeachersGames(data: TeachersData, savedList: SavedListData | undefined) {
   const groups = TEACHER_GROUPS
