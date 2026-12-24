@@ -1,8 +1,8 @@
 'use client'
 
-import { useLayoutEffect, useRef } from 'react'
-import { PHONE_MAX } from '@/lib/breakpoints'
-import { tabFit, tabForKey } from '@/lib/quiet'
+import { useRef } from 'react'
+import { useRowFit } from './useRowFit'
+import { tabForKey } from '@/lib/quiet'
 
 export const MOMENT_PANEL = 'moment-panel'
 export const tabId = (id: string) => `tab-${id}`
@@ -10,56 +10,11 @@ export const tabId = (id: string) => `tab-${id}`
 /**
  * The Teachers moments as tabs. Arrow keys, Home and End move between them; Enter, Space or a click picks one, so moving
  * past a tab does not count as opening it (`moment_opened`). On phones the row scrolls sideways, and its spacing is set
- * so that the edge of the screen cuts a tab (`tabFit` in lib/quiet.ts).
+ * so that the edge of the screen cuts a tab (./useRowFit.ts).
  */
 export function MomentTabs({ moments, open, pick }: { moments: { _id: string; title: string }[]; open: number; pick: (i: number) => void }) {
   const ref = useRef<HTMLDivElement>(null)
-
-  useLayoutEffect(() => {
-    const list = ref.current
-    if (!list) return
-    let width = 0
-    let begun = 0
-    const fit = () => {
-      width = window.innerWidth
-      begun = 0
-      list.style.removeProperty('--tab-gap')
-      list.style.removeProperty('--tab-pad')
-      if (width > PHONE_MAX) return
-      const tabs = [...list.children] as HTMLElement[]
-      const inset = parseFloat(getComputedStyle(list).paddingLeft)
-      const space = (from: number) => {
-        const labels = tabs.slice(from).map((t) => {
-          const s = getComputedStyle(t)
-          return t.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
-        })
-        const { gap, pad } = tabFit(labels, list.clientWidth - inset)
-        list.style.setProperty('--tab-gap', `${gap}px`)
-        list.style.setProperty('--tab-pad', `${pad}px`)
-      }
-      list.scrollLeft = 0
-      space(0)
-      // The chosen tab is in view: if it is not all there from the start, the row begins with it.
-      const chosen = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true')
-      const edge = list.getBoundingClientRect()
-      if (chosen > 0 && tabs[chosen].getBoundingClientRect().right > edge.right - 8) {
-        space(chosen)
-        list.scrollLeft = tabs[chosen].getBoundingClientRect().left - edge.left - inset
-      }
-      begun = list.scrollLeft
-    }
-    fit()
-    // Again when the width changes (a phone turned; not when only the browser's bars hide), and when the site's font
-    // has loaded, unless the visitor has moved the row by then.
-    const onResize = () => window.innerWidth !== width && fit()
-    window.addEventListener('resize', onResize)
-    let on = true
-    document.fonts?.ready.then(() => on && list.scrollLeft === begun && fit())
-    return () => {
-      on = false
-      window.removeEventListener('resize', onResize)
-    }
-  }, [])
+  useRowFit(ref)
 
   return (
     <div

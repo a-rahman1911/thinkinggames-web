@@ -390,6 +390,16 @@ test('quiet layout (round 26): nudge_shown is PostHog only and not engaging; eve
   assert.deepEqual(engaged?.props, { action: 'game_saved', persona: 'parent', layout: 'quiet', content_name: 'All Ten', site_version: 'next' })
 })
 
+test('search in the middle (round 28): events carry layout search_first, never `steps`', () => {
+  a.notePageLayout('parents', 'searchFirst')
+  a.startAnalytics('debug')
+  a.track('filter_applied', { page: 'parents', group: 'Age', value: 'Ages 4-5', selected: true, results_count: 3 })
+  a.track('game_saved', a.gameSaved(game, { audience: 'parents', surface: 'library' }, 'nudge'))
+  assert.deepEqual(lines[0].props, { page: 'parents', group: 'Age', value: 'Ages 4-5', selected: true, results_count: 3, layout: 'search_first', site_version: 'next' })
+  const engaged = lines.find((l) => l.head.includes('parent_engaged'))
+  assert.deepEqual(engaged?.props, { action: 'game_saved', persona: 'parent', layout: 'search_first', content_name: 'All Ten', site_version: 'next' })
+})
+
 test('steps on in games first (round 27): `steps: true` beside `layout` on every event of that page, and nowhere else', () => {
   a.notePageLayout('parents', 'gamesFirst', true)
   a.notePageLayout('teachers', 'gamesFirst')

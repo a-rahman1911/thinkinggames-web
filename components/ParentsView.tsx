@@ -13,6 +13,7 @@ import { IdeaStrip } from './ideas/IdeaStrip'
 import { useFilterPanel, useKeepBar } from './library-hooks'
 import { Nudge, NudgeStatus } from './quiet/Nudge'
 import { QuietParents } from './quiet/QuietParents'
+import { SearchParents } from './quiet/SearchParents'
 import { Steps } from './quiet/Steps'
 import { NO_CARDS, useListVisit } from './quiet/visit'
 import { canKeepList } from './saved/store'
@@ -39,9 +40,12 @@ import type { AudienceGame, ParentsData } from '@/sanity/types'
 
 type Props = { data: ParentsData; savedList?: SavedListData; ideas?: IdeasForPage }
 
-/** The Parents page in the layout Studio asks for. "Quiet line" (round 26) is its own view; the other two are below. */
+/** The Parents page in the layout Studio asks for. "Quiet line" (round 26) and "Search in the middle" (round 28) are their own views; the other two are below. */
 export function ParentsView(props: Props) {
-  return pageLayout(props.data.page?.layout) === 'quiet' ? <QuietParents {...props} /> : <Library {...props} />
+  const layout = pageLayout(props.data.page?.layout)
+  if (layout === 'quiet') return <QuietParents {...props} />
+  if (layout === 'searchFirst') return <SearchParents {...props} />
+  return <Library {...props} />
 }
 
 function Library({ data, savedList, ideas }: Props) {

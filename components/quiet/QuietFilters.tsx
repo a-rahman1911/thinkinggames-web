@@ -13,6 +13,9 @@ type Filters = {
   count?: (group: FacetKey, value: string) => number
 }
 
+/** How many options are ticked, in all groups. */
+export const ticked = ({ groups, sel }: Pick<Filters, 'groups' | 'sel'>) => groups.reduce((n, g) => n + (sel[g.key]?.length || 0), 0)
+
 /** One group's options, as the Parents filters show them: a tick box, the name and the number of games. */
 function Options({ group, sel, toggle, count }: Omit<Filters, 'groups'> & { group: FilterGroup }) {
   return (
@@ -31,6 +34,40 @@ function Options({ group, sel, toggle, count }: Omit<Filters, 'groups'> & { grou
         )
       })}
     </>
+  )
+}
+
+export function SearchBox({ query, onQuery, placeholder }: { query: string; onQuery: (q: string) => void; placeholder: string }) {
+  return (
+    <label className="search">
+      <span className="search-icon" aria-hidden="true">
+        <span />
+      </span>
+      <span className="sr-only">Search games by name</span>
+      <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder={placeholder} />
+    </label>
+  )
+}
+
+/** The button that opens `QuietPanel`, with the number of filters on: "Filters · 2". */
+export function FiltersToggle({
+  label = 'Filters',
+  on,
+  panelOpen,
+  openPanel,
+  toggleRef,
+}: {
+  label?: string
+  on: number
+  panelOpen: boolean
+  openPanel: () => void
+  toggleRef: RefObject<HTMLButtonElement | null>
+}) {
+  return (
+    <button ref={toggleRef} type="button" className={`q-toggle${on ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={panelOpen} aria-controls="filters-panel" onClick={openPanel}>
+      {label}
+      {on ? ` · ${on}` : ''}
+    </button>
   )
 }
 
@@ -61,27 +98,10 @@ export function QuietRow({
 }) {
   const { groups, sel } = filters
   const [open, setOpen] = useState<FacetKey | null>(null)
-  const ticked = groups.reduce((n, g) => n + (sel[g.key]?.length || 0), 0)
   return (
     <div className="q-row">
-      <label className="search">
-        <span className="search-icon" aria-hidden="true">
-          <span />
-        </span>
-        <span className="sr-only">Search games by name</span>
-        <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder={placeholder} />
-      </label>
-      <button
-        ref={toggleRef}
-        type="button"
-        className={`q-toggle${ticked ? ' on' : ''}`}
-        aria-haspopup="dialog"
-        aria-expanded={panelOpen}
-        aria-controls="filters-panel"
-        onClick={openPanel}
-      >
-        Filters{ticked ? ` · ${ticked}` : ''}
-      </button>
+      <SearchBox query={query} onQuery={onQuery} placeholder={placeholder} />
+      <FiltersToggle on={ticked(filters)} panelOpen={panelOpen} openPanel={openPanel} toggleRef={toggleRef} />
       <div className="q-menus">
         {groups.map((g) => {
           const chosen = sel[g.key] || []
@@ -185,18 +205,23 @@ function Menu({
   )
 }
 
-/** The full-screen filters panel on phones: the one the Parents page has in every layout, here on both pages. */
+/**
+ * The full-screen filters panel on phones: the one the Parents page has in every layout, here on both pages.
+ * `everyWidth` ("Search in the middle", round 28): it also opens on larger screens, on the right with the page dimmed
+ * behind it, where a click outside closes it.
+ */
 export function QuietPanel({
   open,
   close,
   toggleRef,
   clear,
   results,
+  everyWidth,
   ...filters
-}: Filters & { open: boolean; close: () => void; toggleRef: RefObject<HTMLButtonElement | null>; clear?: () => void; results: number }) {
+}: Filters & { everyWidth?: boolean; open: boolean; close: () => void; toggleRef: RefObject<HTMLButtonElement | null>; clear?: () => void; results: number }) {
   const panelRef = useRef<HTMLElement>(null)
-  useFilterPanel(open, close, panelRef, toggleRef, ABOVE_PHONE)
-  return (
+  useFilterPanel(open, close, panelRef, toggleRef, everyWidth ? null : ABOVE_PHONE)
+  const panel = (
     <aside
       id="filters-panel"
       ref={panelRef}
@@ -225,5 +250,12 @@ export function QuietPanel({
         </button>
       </div>
     </aside>
+  )
+  if (!everyWidth) return panel
+  return (
+    <>
+      {open && <div className="s-dim" onClick={close} />}
+      {panel}
+    </>
   )
 }

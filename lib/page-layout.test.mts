@@ -3,20 +3,22 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CHALLENGE_AFTER, PAGE_LAYOUTS, challengeSlot, layoutProp, pageAudience, pageLayout, showsNudge, showsSteps, usesStepTexts } from './page-layout.ts'
+import { CHALLENGE_AFTER, PAGE_LAYOUTS, challengeSlot, layoutProp, pageAudience, pageLayout, showsNudge, showsSteps, usesQuietTexts, usesStepTexts } from './page-layout.ts'
 import { engagedEvent, engagedOnce, engagedValue, parseEngaged } from './analytics.ts'
 
 test('pageLayout: empty, unset or anything Studio does not offer is classic', () => {
   assert.equal(pageLayout('gamesFirst'), 'gamesFirst')
   assert.equal(pageLayout('quiet'), 'quiet')
-  for (const v of [undefined, null, '', 'classic', 'games_first', 'GamesFirst', ' gamesFirst', 'Quiet', 'quiet ', 'quietLine', 1, true]) assert.equal(pageLayout(v), 'classic', String(v))
+  assert.equal(pageLayout('searchFirst'), 'searchFirst')
+  for (const v of [undefined, null, '', 'classic', 'games_first', 'GamesFirst', ' gamesFirst', 'Quiet', 'quiet ', 'quietLine', 'search_first', 'SearchFirst', 1, true]) assert.equal(pageLayout(v), 'classic', String(v))
 })
 
-test('the three options as Studio lists them, classic first', () => {
+test('the four options as Studio lists them, classic first', () => {
   assert.deepEqual(PAGE_LAYOUTS, [
     { value: 'classic', title: 'Challenge band above the games (as now)' },
     { value: 'gamesFirst', title: 'Games first: the challenge inside the list' },
     { value: 'quiet', title: 'Quiet line: one-line top, steps, games straight away' },
+    { value: 'searchFirst', title: 'Search in the middle: big search box, then large game pictures' },
   ])
 })
 
@@ -24,6 +26,7 @@ test('layoutProp: what events carry', () => {
   assert.equal(layoutProp('classic'), 'classic')
   assert.equal(layoutProp('gamesFirst'), 'games_first')
   assert.equal(layoutProp('quiet'), 'quiet')
+  assert.equal(layoutProp('searchFirst'), 'search_first')
   assert.equal(layoutProp(pageLayout(undefined)), 'classic')
 })
 
@@ -40,7 +43,7 @@ test('round 27, the steps and the nudge in games first: off when empty or off, o
 })
 
 test('round 27: the switches do nothing in the other layouts, or without a page', () => {
-  for (const layout of ['classic', 'quiet', undefined, null, '']) {
+  for (const layout of ['classic', 'quiet', 'searchFirst', undefined, null, '']) {
     assert.equal(showsSteps({ layout, showSteps: true }), false, String(layout))
     assert.equal(showsNudge({ layout, showNudge: true }), false, String(layout))
   }
@@ -52,6 +55,12 @@ test('round 27: Studio shows the step texts in quiet, and in games first with th
   assert.equal(usesStepTexts({ layout: 'gamesFirst', showSteps: true }), true)
   assert.equal(usesStepTexts({ layout: 'gamesFirst', showNudge: true }), false)
   assert.equal(usesStepTexts({ layout: 'classic', showSteps: true }), false)
+})
+
+test('round 28: Studio shows all five quiet texts in quiet and search first, whatever the switches of games first say', () => {
+  for (const layout of ['quiet', 'searchFirst'])
+    for (const showSteps of [undefined, false, true]) assert.deepEqual([usesQuietTexts({ layout, showSteps }), usesStepTexts({ layout, showSteps })], [true, true], layout)
+  for (const layout of ['classic', 'gamesFirst', undefined, 'SearchFirst']) assert.equal(usesQuietTexts({ layout, showSteps: true, showNudge: true }), false, String(layout))
 })
 
 test('pageAudience: / and /parents are the Parents page, /teachers the Teachers page; nothing else is either', () => {

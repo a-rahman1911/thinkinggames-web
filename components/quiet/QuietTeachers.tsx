@@ -1,27 +1,18 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { BackToTop } from '../BackToTop'
-import { BrandsPanel } from '../BrandsPanel'
-import { ChallengeCard, showChallenge } from '../ChallengeBanner'
-import { Header } from '../Header'
-import { IdeaStrip } from '../ideas/IdeaStrip'
 import type { IdeasForPage } from '../ideas/load'
-import { useSearchPerformed } from '../library-hooks'
 import type { SavedListData } from '../saved/load'
-import { SavedList } from '../saved/SavedList'
 import { useMedia } from '../useMedia'
-import { MOMENT_PANEL, MomentTabs, tabId } from './MomentTabs'
-import { NudgeStatus } from './Nudge'
-import { QuietCard } from './QuietCard'
-import { QuietPanel, QuietRow } from './QuietFilters'
+import { MomentTabs } from './MomentTabs'
+import { QuietPanel, QuietRow, ticked } from './QuietFilters'
+import { QuietPage } from './QuietPage'
 import { QuietTop } from './QuietTop'
-import { NO_CARDS, notePicked, useListVisit } from './visit'
-import { notePageLayout, track } from '@/lib/analytics'
+import { TeachersResults } from './TeachersResults'
+import { useTeachersGames } from './useTeachersGames'
+import { notePageLayout } from '@/lib/analytics'
 import { ABOVE_PHONE } from '@/lib/breakpoints'
-import { TEACHER_GROUPS, matchesSelection, sortGames, teacherMoments, type FacetKey, type Selection } from '@/lib/derive'
-import { challengeSlot } from '@/lib/page-layout'
-import { cardKey, firstTab } from '@/lib/quiet'
 import type { TeachersData } from '@/sanity/types'
 
 /** The Teachers page in the quiet layout (round 26). The moments, filters and events are those of ../TeachersView.tsx. */
@@ -29,61 +20,14 @@ export function QuietTeachers({ data, savedList, ideas }: { data: TeachersData; 
   const { page } = data
   notePageLayout('teachers', 'quiet')
   const wide = useMedia(ABOVE_PHONE, true)
-  const groups = TEACHER_GROUPS
-  const moments = useMemo(() => teacherMoments(data.moments), [data.moments])
-  const allGames = useMemo(() => sortGames([...new Map(moments.flatMap((m) => m.games.map((g) => [g._id, g] as const))).values()]), [moments])
-
-  const [open, setOpen] = useState(() => firstTab(page?.defaultOpen, moments.length))
-  const [query, setQuery] = useState('')
-  const [sel, setSel] = useState<Selection>({})
   const [panelOpen, setPanelOpen] = useState(false)
   const toggleRef = useRef<HTMLButtonElement>(null)
-
-  const q = query.trim().toLowerCase()
-  const moment = moments[open]
-  const named = useMemo(() => (q ? allGames.filter((g) => g.name.toLowerCase().includes(q)) : []), [allGames, q])
-  // While searching: the games that match, from every moment. Otherwise the chosen moment's.
-  const shown = useMemo(() => (q ? named : moment?.games || []).filter((g) => matchesSelection(g, groups, sel)), [q, named, moment, groups, sel])
-  useSearchPerformed(query, q ? shown.length : 0)
-
-  const nudgeable = useMemo(() => (q ? NO_CARDS : new Map(shown.map((g) => [cardKey(moment?._id, g), g]))), [q, shown, moment])
-  const { canSave, visit, nudged, listed } = useListVisit('teachers', allGames, savedList, nudgeable)
-
-  // One choice per group. `results_count` is counted as in the other layouts: the search results while searching,
-  // otherwise every game that is in a moment.
-  const toggle = (group: FacetKey, value: string) => {
-    const selected = !sel[group]?.includes(value)
-    const next = { ...sel, [group]: selected ? [value] : [] }
-    setSel(next)
-    const gr = groups.find((g) => g.key === group)
-    track('filter_applied', {
-      page: 'teachers',
-      group: gr?.label,
-      value: gr?.options.find((o) => o.value === value)?.label,
-      selected,
-      results_count: (q ? named : allGames).filter((g) => matchesSelection(g, groups, next)).length,
-    })
-  }
-  const hasFilters = Object.values(sel).some((v) => v?.length)
-  const clear = () => setSel({})
-  const filters = { groups, sel, toggle }
-
-  const cards = shown.map((g, i) => (
-    <QuietCard
-      key={g._id}
-      game={g}
-      where={q ? { audience: 'teachers', surface: 'search', position: i + 1 } : { audience: 'teachers', surface: 'moment', moment: moment.title, position: i + 1 }}
-      canSave={canSave}
-      card={q ? undefined : cardKey(moment?._id, g)}
-      nudge={g === nudged}
-    />
-  ))
-  const slot = showChallenge(page?.challenge) ? challengeSlot(shown.length, wide, !!q) : null
-  if (slot !== null && page?.challenge) cards.splice(slot, 0, <ChallengeCard key="challenge" data={page.challenge} audience="teachers" />)
+  const found = useTeachersGames(data, savedList)
+  const { canSave, visit, nudged, listed, moments, open, pick, allGames, shown, q, query, setQuery, filters, clear } = found
+  const hasFilters = ticked(filters) > 0
 
   return (
-    <div className="quiet" style={{ '--accent': 'var(--teacher)', '--accent-light': 'var(--teacher-light)' } as React.CSSProperties}>
-      <Header current="teachers" ideasLabel={ideas?.navLabel} quiet />
+    <QuietPage audience="teachers" ideas={ideas} brands={data.brands} savedList={savedList} games={allGames} nudged={nudged}>
       <QuietTop audience="teachers" page={page} steps={canSave} visit={visit} listed={listed} />
 
       <main className="wrap q-main">
@@ -104,16 +48,7 @@ export function QuietTeachers({ data, savedList, ideas }: { data: TeachersData; 
               </button>
             </div>
           ) : (
-            <MomentTabs
-              moments={moments}
-              open={open}
-              pick={(i) => {
-                if (i === open) return
-                setOpen(i)
-                notePicked()
-                track('moment_opened', { moment: moments[i].title, position: i + 1 })
-              }}
-            />
+            <MomentTabs moments={moments} open={open} pick={pick} />
           )}
 
           {/* It stays in place while searching, so the box keeps focus. */}
@@ -134,27 +69,10 @@ export function QuietTeachers({ data, savedList, ideas }: { data: TeachersData; 
             )}
           </QuietRow>
 
-          {q ? (
-            shown.length ? (
-              <div className="cards">{cards}</div>
-            ) : (
-              <p className="empty">{named.length ? 'No games with that name match those filters.' : 'No games with that name yet.'}</p>
-            )
-          ) : (
-            moment && (
-              <div id={MOMENT_PANEL} role="tabpanel" aria-labelledby={tabId(moment._id)}>
-                <h2 className="sr-only">{moment.title}</h2>
-                {shown.length ? <div className="cards">{cards}</div> : <p className="empty sm">No games in this moment match those filters.</p>}
-              </div>
-            )
-          )}
+          <TeachersResults found={found} challenge={page?.challenge} wide={wide} />
           <BackToTop />
         </div>
       </main>
-      <NudgeStatus name={nudged?.name} />
-      {ideas && <IdeaStrip heading={ideas.heading} cards={ideas.strip} allLink />}
-      <BrandsPanel brands={data.brands} page="teachers" />
-      {savedList && <SavedList audience="teachers" games={allGames} all={savedList.games} send />}
-    </div>
+    </QuietPage>
   )
 }

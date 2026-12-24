@@ -40,7 +40,7 @@ export function useKeepBar(pick: () => HTMLElement | null): () => void {
 
 /**
  * The full-screen filters panel, while it is open: focus moves into it and is trapped there, Esc closes it, the page
- * behind does not scroll, and it closes if the window grows wide enough not to need it (`wideQuery`). Focus returns to
+ * behind does not scroll, and it closes if the window grows wide enough not to need it (`wideQuery`; null: never). Focus returns to
  * the toggle.
  */
 export function useFilterPanel(
@@ -48,7 +48,7 @@ export function useFilterPanel(
   close: () => void,
   panelRef: RefObject<HTMLElement | null>,
   toggleRef: RefObject<HTMLButtonElement | null>,
-  wideQuery: string,
+  wideQuery: string | null,
 ): void {
   useEffect(() => {
     if (!open) return
@@ -74,17 +74,17 @@ export function useFilterPanel(
         list[0].focus()
       }
     }
-    const wide = window.matchMedia(wideQuery)
-    const onWide = () => wide.matches && close()
+    const wide = wideQuery ? window.matchMedia(wideQuery) : null
+    const onWide = () => wide?.matches && close()
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', onKey)
-    wide.addEventListener('change', onWide)
+    wide?.addEventListener('change', onWide)
     const toggle = toggleRef.current
     return () => {
       document.body.style.overflow = overflow
       document.removeEventListener('keydown', onKey)
-      wide.removeEventListener('change', onWide)
+      wide?.removeEventListener('change', onWide)
       toggle?.focus()
     }
   }, [open])

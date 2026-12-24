@@ -1,6 +1,6 @@
 import { defineArrayMember, defineField, defineType } from 'sanity'
 import { AD_ID_HINTS, isAdIdValue, type AdIdField } from '../lib/ad-ids'
-import { PAGE_LAYOUTS, pageLayout, usesStepTexts, type GamesFirstSwitches } from '../lib/page-layout'
+import { PAGE_LAYOUTS, pageLayout, usesQuietTexts, usesStepTexts, type GamesFirstSwitches } from '../lib/page-layout'
 import { QUIET_DEFAULTS, type QuietFields } from '../lib/quiet'
 import { BADGE_KINDS, COSTS, FEELS, GRADES, MINUTES, PLATFORMS, PLAYERS } from '../lib/derive'
 
@@ -92,7 +92,7 @@ const layoutField = defineField({
   type: 'string',
   initialValue: 'classic',
   description:
-    'Games first: the Thinking Challenge moves into the list of games (on Teachers, after the moments). Quiet line: a short headline and three steps at the top, set in the fields below; the headline, highlight and subline above are kept but not shown.',
+    'Games first: the Thinking Challenge moves into the list of games (on Teachers, after the moments). Quiet line: a short headline and three steps at the top, set in the fields below. Search in the middle: the same texts, with a big search box and large pictures. In both, the headline, highlight and subline above are kept but not shown.',
   options: { list: PAGE_LAYOUTS, layout: 'radio' },
 })
 
@@ -114,7 +114,8 @@ const gamesFirstFields = [
   }),
 ]
 
-// Round 26: the texts of the "Quiet line" layout, shown only while it is chosen; the three steps also in "Games first"
+// Round 26: the texts of the "Quiet line" layout, also used by "Search in the middle" (round 28), shown only while one
+// of them is chosen; the three steps also in "Games first"
 // with "Show the three steps" on (round 27). An empty one uses its default (lib/quiet.ts), which Studio shows in the
 // empty field, so nothing has to be filled in.
 const quietFields = (audience: 'teachers' | 'parents') => {
@@ -125,10 +126,10 @@ const quietFields = (audience: 'teachers' | 'parents') => {
       type: 'string',
       description,
       placeholder: QUIET_DEFAULTS[audience][name],
-      hidden: ({ document }) => (name === 'quietHeadline' || name === 'quietHighlight' ? pageLayout(document?.layout) !== 'quiet' : !usesStepTexts(document as GamesFirstSwitches | undefined)),
+      hidden: ({ document }) => !(name === 'quietHeadline' || name === 'quietHighlight' ? usesQuietTexts : usesStepTexts)(document as GamesFirstSwitches | undefined),
     })
   return [
-    field('quietHeadline', 'Quiet headline', 'Quiet line only. Empty: the text shown in grey.'),
+    field('quietHeadline', 'Quiet headline', 'Quiet line and Search in the middle only. Empty: the text shown in grey.'),
     field('quietHighlight', 'Quiet highlight', 'Words from the quiet headline to highlight. Must match its text exactly.'),
     field('quietStep1', 'Step 1'),
     field('quietStep2', 'Step 2'),

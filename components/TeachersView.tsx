@@ -13,6 +13,7 @@ import { IdeaStrip } from './ideas/IdeaStrip'
 import { useSearchPerformed } from './library-hooks'
 import { Nudge, NudgeStatus } from './quiet/Nudge'
 import { QuietTeachers } from './quiet/QuietTeachers'
+import { SearchTeachers } from './quiet/SearchTeachers'
 import { Steps } from './quiet/Steps'
 import { NO_CARDS, notePicked, useListVisit } from './quiet/visit'
 import { canKeepList } from './saved/store'
@@ -28,9 +29,12 @@ type Sel = Partial<Record<FacetKey, string | null>>
 
 type Props = { data: TeachersData; savedList?: SavedListData; ideas?: IdeasForPage }
 
-/** The Teachers page in the layout Studio asks for. "Quiet line" (round 26) is its own view; the other two are below. */
+/** The Teachers page in the layout Studio asks for. "Quiet line" (round 26) and "Search in the middle" (round 28) are their own views; the other two are below. */
 export function TeachersView(props: Props) {
-  return pageLayout(props.data.page?.layout) === 'quiet' ? <QuietTeachers {...props} /> : <Moments {...props} />
+  const layout = pageLayout(props.data.page?.layout)
+  if (layout === 'quiet') return <QuietTeachers {...props} />
+  if (layout === 'searchFirst') return <SearchTeachers {...props} />
+  return <Moments {...props} />
 }
 
 function Moments({ data, savedList, ideas }: Props) {

@@ -3,7 +3,7 @@
 // What the browser remembers during a visit (round 26): whether a game was opened or a moment picked (step 1's tick),
 // and the nudge. The rules are in lib/quiet.ts. Kept in sessionStorage, so it ends with the tab; it is not tracking, and it is never sent anywhere.
 //
-// Only a page that shows the steps or the nudge stores it (`keepVisit`): the quiet layout, and since round 27 "Games
+// Only a page that shows the steps or the nudge stores it (`keepVisit`): the quiet layout, "Search in the middle" (round 28), and since round 27 "Games
 // first" with "Show the three steps" or the nudge switched on. On other pages a game opened is only noted in the page's
 // memory, so step 1 is ticked when the visitor moves on to a page with the steps, and nothing is stored there.
 
@@ -51,7 +51,7 @@ function keepVisit() {
 /** A game was opened (components/GameLink.tsx). `card` is given by a card that can show the nudge. */
 export const noteOpened = (game: string, card?: string | null) => update(visitOpened(visit, game, card || null))
 
-/** A moment was picked: its tab (./QuietTeachers.tsx), or it was opened in the accordion (../TeachersView.tsx). */
+/** A moment was picked: its tab (./useTeachersGames.ts), or it was opened in the accordion (../TeachersView.tsx). */
 export const notePicked = () => update(visitPicked(visit))
 
 export const closeNudge = () => update(visitClosed(visit))
