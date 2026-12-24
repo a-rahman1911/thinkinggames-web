@@ -12,6 +12,7 @@ import { ABOVE_PHONE } from '@/lib/breakpoints'
 import {
   LIST_PARAM,
   MAX_LINK,
+  SEND_LABEL,
   SHARE_TITLE,
   countLabel,
   emailHref,
@@ -37,8 +38,8 @@ const ACCENT = {
 const hasShareSheet = () => typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches
 
 /** An arrow up out of a tray. */
-const ShareIcon = () => (
-  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+export const ShareIcon = ({ size = 18 }: { size?: number }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
     <path d="M12 15V3M7.5 7.5 12 3l4.5 4.5" />
     <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
   </svg>
@@ -63,7 +64,7 @@ const MailIcon = () => (
  * Round 25: the footer of "mine" has "Share list" and, on computers, "Email this list" (it was "Copy link to this
  * list" and "Copy as text").
  *
- * Round 26, `send` (the quiet layout, and since round 27 "Games first" with the steps on): the tray also has "Send to
+ * Round 26, `send` (the layouts with steps): the tray also has "Send to
  * yourself", which is the drawer's share sheet where there is one and its email everywhere else. On phones the count is
  * the button that opens the drawer.
  */
@@ -276,13 +277,13 @@ export function SavedList({ audience, games, all, send = false }: { audience: Sa
             {send && sheet === true && (
               <button type="button" className="saved-send" onClick={share}>
                 <ShareIcon />
-                <span aria-live="polite">{done ? 'Link copied ✓' : 'Send to yourself'}</span>
+                <span aria-live="polite">{done ? 'Link copied ✓' : SEND_LABEL}</span>
               </button>
             )}
             {send && sheet === false && (
               <a className="saved-send" href={emailHref(linked, url)} onClick={() => sent('email')}>
                 <ShareIcon />
-                <span>Send to yourself</span>
+                <span>{SEND_LABEL}</span>
               </a>
             )}
             {(!send || wide) && (

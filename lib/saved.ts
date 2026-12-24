@@ -4,6 +4,10 @@
 //
 // Nothing here touches Sanity, React or the browser, so it is unit-tested directly (lib/saved.test.mts).
 
+/** The words on the button that adds a game, and on the bar's "send" button. Also on the pictures of them in the steps (round 29). */
+export const SAVE_LABEL = '+ My list'
+export const SEND_LABEL = 'Send to yourself'
+
 export const SAVED_KEY = 'tg_saved'
 /** The address parameter of a shared list: /teachers?list=id,id */
 export const LIST_PARAM = 'list'

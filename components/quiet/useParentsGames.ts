@@ -2,15 +2,14 @@
 
 import { useMemo, useState } from 'react'
 import type { SavedListData } from '../saved/load'
-import { NO_CARDS, useListVisit } from './visit'
+import { NO_CARDS, noteFiltered, useListVisit } from './visit'
 import { track } from '@/lib/analytics'
 import { matchesSelection, optionCount, parentGroups, parentsLibrary, type FacetKey, type Selection } from '@/lib/derive'
 import { cardKey } from '@/lib/quiet'
 import type { ParentsData } from '@/sanity/types'
 
 /**
- * The Parents games with their search, filters, saved list and nudge, for "Quiet line" and "Search in the middle" (taken
- * out of ./QuietParents.tsx in round 28). `beforeChange` runs right before each change of the search or a filter.
+ * The Parents games with their search, filters, saved list and nudge, for "Search in the middle". `beforeChange` runs right before each change of the search or a filter.
  */
 export function useParentsGames(data: ParentsData, savedList: SavedListData | undefined, beforeChange: () => void = () => {}) {
   const games = useMemo(() => parentsLibrary(data.games), [data.games])
@@ -31,6 +30,7 @@ export function useParentsGames(data: ParentsData, savedList: SavedListData | un
     const selected = !cur.includes(value)
     const next = { ...sel, [group]: selected ? [...cur, value] : cur.filter((x) => x !== value) }
     setSel(next)
+    if (list.canSave) noteFiltered()
     const gr = groups.find((g) => g.key === group)
     track('filter_applied', {
       page: 'parents',
@@ -48,6 +48,7 @@ export function useParentsGames(data: ParentsData, savedList: SavedListData | un
   const onQuery = (v: string) => {
     beforeChange()
     setQuery(v)
+    if (list.canSave && v.trim()) noteFiltered()
   }
   const filters = { groups, sel, toggle, count: (group: FacetKey, value: string) => optionCount(named, groups, sel, group, value) }
   return { ...list, games, results, q, query, onQuery, filters, clearAll }

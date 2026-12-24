@@ -1,67 +1,111 @@
-// "Quiet line" (round 26), the third Page layout: its texts, the steps, a card's small line, the nudge's rules and the
-// fit of the Teachers tabs on a phone. Pure functions only; unit-tested in lib/quiet.test.mts. What shows is in
+// The texts and rules of the steps, the search layout, the nudge and the Teachers tabs (rounds 26 to 29; the name is from
+// round 26's "Quiet line", which is gone). Pure functions only; unit-tested in lib/quiet.test.mts. What shows is in
 // components/quiet, and what the browser remembers during a visit is in components/quiet/visit.ts.
 
 import type { Audience } from './audience.ts'
-import { siteName } from './site.ts'
+import { SAVE_LABEL } from './saved.ts'
 
 // ---- Texts ----
 
-/** The Studio fields. An empty one means the default below. */
-export type QuietFields = {
-  quietHeadline?: string | null
-  quietHighlight?: string | null
-  quietStep1?: string | null
-  quietStep2?: string | null
-  quietStep3?: string | null
+/** Texts of Studio's Parents and Teachers pages. Empty, or only spaces, means the default below. The names are from round 26. */
+export type StepFields = { quietStep1?: string | null; quietStep2?: string | null; quietStep3?: string | null }
+export type SearchFields = { quietHeadline?: string | null; quietHighlight?: string | null }
+/** Teachers, "Steps as one line": the moments heading is the page's headline. */
+export type MomentsFields = { momentsHeading?: string | null; momentsHighlight?: string | null; stepsLineSub?: string | null }
+export const HEADER_KEYS = ['label', 'headline', 'highlight', 'step1Title', 'step1Text', 'step2Title', 'step2Text', 'step3Title', 'step3Text'] as const
+export type HeaderKey = (typeof HEADER_KEYS)[number]
+/** "Steps are the header": one group of fields. */
+export type HeaderFields = { stepsHeader?: Partial<Record<HeaderKey, string | null>> | null }
+export type TopFields = StepFields & SearchFields & MomentsFields & HeaderFields
+
+/** The layouts with a row of three steps; each has its own defaults. A step typed in Studio is used in all of them. */
+export type StepsLayout = 'stepsLine' | 'searchFirst' | 'gamesFirst'
+const TAP = `Tap ${SAVE_LABEL} on games you like`
+const SEND = 'Send the list to yourself'
+export const STEP_DEFAULTS: Record<StepsLayout, Record<Audience, [string, string, string]>> = {
+  stepsLine: { parents: ['Filter by age or skill', TAP, SEND], teachers: ['Open a moment', TAP, SEND] },
+  searchFirst: { parents: ['Find a game', TAP, SEND], teachers: ['Pick a moment', TAP, SEND] },
+  gamesFirst: { parents: ['Find a game', 'Add it to your list', SEND], teachers: ['Pick a moment', 'Add to your list', SEND] },
 }
 
-export const QUIET_DEFAULTS: Record<Audience, Record<keyof QuietFields, string>> = {
+export const SEARCH_DEFAULTS: Record<Audience, { quietHeadline: string; quietHighlight: string }> = {
+  parents: { quietHeadline: 'Thinking games for your kid', quietHighlight: 'kid' },
+  teachers: { quietHeadline: 'Thinking games for your class', quietHighlight: 'class' },
+}
+
+export const MOMENTS_DEFAULTS = { momentsHeading: "What's the moment?", momentsHighlight: 'moment?', stepsLineSub: 'Free games for every part of the school day.' }
+
+export const HEADER_DEFAULTS: Record<Audience, Record<HeaderKey, string>> = {
   parents: {
-    quietHeadline: 'Thinking games for your kid',
-    quietHighlight: 'kid',
-    quietStep1: 'Find a game',
-    quietStep2: 'Add it to your list',
-    quietStep3: 'Send the list to yourself',
+    label: 'Every game is free',
+    headline: 'Build your kid a game list in three steps.',
+    highlight: 'steps.',
+    step1Title: 'Pick an age or skill',
+    step1Text: 'Use the filters, or search by name.',
+    step2Title: 'Keep what fits',
+    step2Text: 'Tap the button on any game you like.',
+    step3Title: 'Send it to yourself',
+    step3Text: 'By email or text, so it’s ready for later.',
   },
   teachers: {
-    quietHeadline: 'Thinking games for your class',
-    quietHighlight: 'class',
-    quietStep1: 'Pick a moment',
-    quietStep2: 'Add to your list',
-    quietStep3: 'Send the list to yourself',
+    label: 'Free games for your class',
+    headline: 'Build your class a game list in three steps.',
+    highlight: 'steps.',
+    step1Title: 'Open a moment',
+    step1Text: 'Warm-up, early finishers, indoor recess and more.',
+    step2Title: 'Keep what fits',
+    step2Text: 'Tap the button on any game you want to use.',
+    step3Title: 'Send it to yourself',
+    step3Text: 'By email or text, so it’s there when class starts.',
   },
 }
 
-/** The page's texts, with the default wherever Studio has nothing (or only spaces). */
-export function quietTexts(audience: Audience, page?: QuietFields | null) {
-  const text = (key: keyof QuietFields) => page?.[key]?.trim() || QUIET_DEFAULTS[audience][key]
-  return { headline: text('quietHeadline'), highlight: text('quietHighlight'), steps: [text('quietStep1'), text('quietStep2'), text('quietStep3')] }
+const typed = (v?: string | null) => v?.trim() || undefined
+
+/** A headline and its highlight. A default highlight is only used with its default headline: "kid" would mark part of "kids" in another. */
+function withHighlight(headline: string | null | undefined, highlight: string | null | undefined, d: { headline: string; highlight: string }) {
+  const h = typed(headline) || d.headline
+  return { headline: h, highlight: typed(highlight) || (h === d.headline ? d.highlight : undefined) }
+}
+
+/** The three steps of a layout. */
+export const stepTexts = (layout: StepsLayout, audience: Audience, page?: StepFields | null): string[] =>
+  STEP_DEFAULTS[layout][audience].map((d, i) => typed(page?.[(['quietStep1', 'quietStep2', 'quietStep3'] as const)[i]]) || d)
+
+/** The headline of "Search in the middle". */
+export function searchTexts(audience: Audience, page?: SearchFields | null) {
+  const d = SEARCH_DEFAULTS[audience]
+  return withHighlight(page?.quietHeadline, page?.quietHighlight, { headline: d.quietHeadline, highlight: d.quietHighlight })
+}
+
+/** The headline and subline of "Steps as one line" on Teachers. */
+export function momentsTexts(page?: MomentsFields | null) {
+  const d = MOMENTS_DEFAULTS
+  return { ...withHighlight(page?.momentsHeading, page?.momentsHighlight, { headline: d.momentsHeading, highlight: d.momentsHighlight }), subline: typed(page?.stepsLineSub) || d.stepsLineSub }
+}
+
+/** The top of "Steps are the header". */
+export function headerTexts(audience: Audience, page?: HeaderFields | null) {
+  const d = HEADER_DEFAULTS[audience]
+  const f = page?.stepsHeader
+  const text = (key: HeaderKey) => typed(f?.[key]) || d[key]
+  return {
+    label: text('label'),
+    ...withHighlight(f?.headline, f?.highlight, d),
+    steps: ([1, 2, 3] as const).map((n) => ({ title: text(`step${n}Title`), text: text(`step${n}Text`) })),
+  }
 }
 
 /**
- * Which steps show a tick. The first: a game was opened in this visit, or there is one on the list; on Teachers ("Pick a
- * moment") also when a moment's tab was picked in this visit. The second: there is a game on the list. The third never does.
+ * Which steps show a tick. The first: a game was opened in this visit, or there is one on the list; on Teachers also when
+ * a moment was picked in this visit; on Parents also when a filter or the search was used (round 29), but not in "Games
+ * first". The second: there is a game on the list. The third never does.
  */
-export const stepTicks = (audience: Audience, visit: Pick<Visit, 'opened' | 'picked'>, listed: number): [boolean, boolean, false] => [
-  visit.opened || (audience === 'teachers' && visit.picked) || listed > 0,
+export const stepTicks = (layout: StepsLayout | 'stepsHeader', audience: Audience, visit: Pick<Visit, 'opened' | 'picked' | 'filtered'>, listed: number): [boolean, boolean, false] => [
+  visit.opened || (audience === 'teachers' ? visit.picked : visit.filtered && layout !== 'gamesFirst') || listed > 0,
   listed > 0,
   false,
 ]
-
-// ---- Cards ----
-
-type LineFacts = { site?: string | null; url?: string | null; ageFrom?: number | null; ageTo?: number | null; minutes?: string | null; cost?: string | null }
-
-/**
- * The small line of a card: the site, the ages (Parents) or the minutes (Teachers), and the cost in the words of today's
- * tag. The cost is there even when a game's badge list in Studio leaves it out, so a paid game always says so.
- */
-export function cardLine(g: LineFacts, audience: Audience): string {
-  const ages = g.ageFrom == null || g.ageTo == null ? null : g.ageFrom === g.ageTo ? `Age ${g.ageFrom}` : `Ages ${g.ageFrom}-${g.ageTo}`
-  const minutes = g.minutes ? `${g.minutes} min` : null
-  return [siteName(g), audience === 'parents' ? ages : minutes, g.cost].filter(Boolean).join(' · ')
-}
 
 // ---- Teachers tabs ----
 
@@ -129,6 +173,8 @@ export type Visit = {
   opened: boolean
   /** A moment's tab was picked (Teachers). The one open on arrival does not count. Only for step 1's tick, never the nudge. */
   picked: boolean
+  /** A filter or the search was used (Parents, round 29). Only for step 1's tick. Never set by "Games first". */
+  filtered: boolean
   /** The card a game was opened from, until the visitor comes back. */
   pending: Card | null
   /** They left the tab since. */
@@ -138,7 +184,7 @@ export type Visit = {
   /** The card showing it now. Not kept over a reload. */
   showing: Card | null
 }
-export const NEW_VISIT: Visit = { opened: false, picked: false, pending: null, left: false, nudged: false, showing: null }
+export const NEW_VISIT: Visit = { opened: false, picked: false, filtered: false, pending: null, left: false, nudged: false, showing: null }
 
 /** A game was opened. `card` is null when it was not from a card that can show the nudge (the drawer, a search, an article). */
 export const visitOpened = (v: Visit, game: string, card: string | null): Visit => ({
@@ -151,6 +197,9 @@ export const visitOpened = (v: Visit, game: string, card: string | null): Visit 
 
 /** A moment's tab was picked. Everything about the nudge stays as it is. */
 export const visitPicked = (v: Visit): Visit => (v.picked ? v : { ...v, picked: true })
+
+/** A filter or the search was used. Everything about the nudge stays as it is. */
+export const visitFiltered = (v: Visit): Visit => (v.filtered ? v : { ...v, filtered: true })
 
 /** The tab was left (hidden). */
 export const visitLeft = (v: Visit): Visit => (v.pending && !v.left ? { ...v, left: true } : v)
@@ -169,16 +218,16 @@ export function visitBack(v: Visit, onPage: (card: string) => boolean, listed: (
 /** ×, or the game was added to the list. */
 export const visitClosed = (v: Visit): Visit => (v.showing ? { ...v, showing: null } : v)
 
-/** As stored (nothing about the nudge until there is something), and read back. Anything this site did not write is a new visit. */
-export const visitValue = ({ opened, picked, pending, left, nudged }: Visit): string =>
-  JSON.stringify({ opened, picked, pending: pending || undefined, left: left || undefined, nudged: nudged || undefined })
+/** As stored (nothing about filters or the nudge until there is something), and read back. Anything this site did not write is a new visit. */
+export const visitValue = ({ opened, picked, filtered, pending, left, nudged }: Visit): string =>
+  JSON.stringify({ opened, picked, filtered: filtered || undefined, pending: pending || undefined, left: left || undefined, nudged: nudged || undefined })
 export function parseVisit(raw: string | null | undefined): Visit {
   try {
     const v = JSON.parse(raw || 'null') as Partial<Visit> | null
     if (!v || typeof v !== 'object') return NEW_VISIT
     const p = v.pending
     const pending = p && typeof p.card === 'string' && typeof p.game === 'string' ? { card: p.card, game: p.game } : null
-    return { opened: v.opened === true, picked: v.picked === true, pending, left: !!pending && v.left === true, nudged: v.nudged === true, showing: null }
+    return { opened: v.opened === true, picked: v.picked === true, filtered: v.filtered === true, pending, left: !!pending && v.left === true, nudged: v.nudged === true, showing: null }
   } catch {
     return NEW_VISIT
   }

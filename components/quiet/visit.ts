@@ -3,7 +3,7 @@
 // What the browser remembers during a visit (round 26): whether a game was opened or a moment picked (step 1's tick),
 // and the nudge. The rules are in lib/quiet.ts. Kept in sessionStorage, so it ends with the tab; it is not tracking, and it is never sent anywhere.
 //
-// Only a page that shows the steps or the nudge stores it (`keepVisit`): the quiet layout, "Search in the middle" (round 28), and since round 27 "Games
+// Only a page that shows the steps or the nudge stores it (`keepVisit`): the layouts of rounds 28 and 29, and since round 27 "Games
 // first" with "Show the three steps" or the nudge switched on. On other pages a game opened is only noted in the page's
 // memory, so step 1 is ticked when the visitor moves on to a page with the steps, and nothing is stored there.
 
@@ -11,7 +11,7 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useSaved } from '../saved/store'
 import { nudgeShown, track } from '@/lib/analytics'
 import type { Audience } from '@/lib/audience'
-import { NEW_VISIT, parseVisit, visitBack, visitClosed, visitLeft, visitOpened, visitPicked, visitValue, type Visit } from '@/lib/quiet'
+import { NEW_VISIT, parseVisit, visitBack, visitClosed, visitFiltered, visitLeft, visitOpened, visitPicked, visitValue, type Visit } from '@/lib/quiet'
 
 const VISIT_KEY = 'tg_visit'
 const listeners = new Set<() => void>()
@@ -53,6 +53,9 @@ export const noteOpened = (game: string, card?: string | null) => update(visitOp
 
 /** A moment was picked: its tab (./useTeachersGames.ts), or it was opened in the accordion (../TeachersView.tsx). */
 export const notePicked = () => update(visitPicked(visit))
+
+/** Parents: a filter or the search was used, in a layout whose step 1 says so (round 29; not "Games first"). */
+export const noteFiltered = () => update(visitFiltered(visit))
 
 export const closeNudge = () => update(visitClosed(visit))
 

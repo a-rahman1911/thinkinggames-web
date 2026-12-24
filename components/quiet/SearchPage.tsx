@@ -13,13 +13,9 @@ const ACCENT = {
   teachers: { '--accent': 'var(--teacher)', '--accent-light': 'var(--teacher-light)' },
 } as Record<Audience, React.CSSProperties>
 
-/**
- * What "Quiet line" and "Search in the middle" have around the top and the games (`children`), on both pages: the header,
- * the Ideas strip, the brands and the bar. `searchFirst` adds the second layout's class.
- */
-export function QuietPage({
+/** What "Search in the middle" has around the top and the games (`children`), on both pages: the header, the Ideas strip, the brands and the bar. */
+export function SearchPage({
   audience,
-  searchFirst,
   ideas,
   brands,
   savedList,
@@ -28,7 +24,6 @@ export function QuietPage({
   children,
 }: {
   audience: Audience
-  searchFirst?: boolean
   ideas?: IdeasForPage
   brands: Brand[] | null
   savedList?: SavedListData
@@ -37,8 +32,8 @@ export function QuietPage({
   children: React.ReactNode
 }) {
   return (
-    <div className={searchFirst ? 'quiet search-first' : 'quiet'} style={ACCENT[audience]}>
-      <Header current={audience} ideasLabel={ideas?.navLabel} quiet />
+    <div className={`search-first ${audience}`} style={ACCENT[audience]}>
+      <Header current={audience} ideasLabel={ideas?.navLabel} />
       {children}
       <NudgeStatus name={nudged?.name} />
       {ideas && <IdeaStrip heading={ideas.heading} cards={ideas.strip} allLink />}

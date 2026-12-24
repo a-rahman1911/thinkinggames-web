@@ -22,23 +22,6 @@ export function GameImage({ image, icon, w }: { image?: SanityImage | null; icon
   )
 }
 
-/** The widths Sanity is asked for: 2x the tile on phones, on computers, and on tablets. */
-const LARGE = [360, 560, 760]
-/** How wide a tile is, a little rounded up. The grid is in app/globals.css, "Search in the middle". */
-const LARGE_SIZES = '(min-width: 1100px) min(21vw, 276px), (min-width: 860px) 29vw, (min-width: 641px) 44vw, 46vw'
-
-/** The same picture as `GameImage`, as big as a tile of "Search in the middle" (round 28). */
-export function LargeGameImage({ image, icon, loading }: { image?: SanityImage | null; icon?: SanityImage | null; loading: 'eager' | 'lazy' }) {
-  const picture = hasAsset(icon) ? icon : image
-  const src = (w: number) => urlFor(picture!).width(w).height(w).fit('crop').url()
-  return (
-    <div className="thumb">
-      {/* `loading` and `sizes` come first: a browser may start the download as soon as it has a source. */}
-      {picture && <img loading={loading} sizes={LARGE_SIZES} srcSet={LARGE.map((w) => `${src(w)} ${w}w`).join(', ')} src={src(560)} alt={picture.alt || ''} width={276} height={276} />}
-    </div>
-  )
-}
-
 /** Small tags on a card. The first one is highlighted. */
 export function Badges({ badges }: { badges?: string[] }) {
   if (!badges?.length) return null

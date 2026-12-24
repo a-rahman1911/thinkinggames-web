@@ -1,7 +1,7 @@
 'use client'
 
 // What the Parents and Teachers views do in every page layout. Taken out of components/ParentsView.tsx and
-// TeachersView.tsx in round 26, unchanged, so that the quiet layout (components/quiet) uses the same code.
+// TeachersView.tsx in round 26, unchanged, so that the views in components/quiet use the same code.
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { searchQuery, track } from '@/lib/analytics'

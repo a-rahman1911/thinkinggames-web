@@ -10,7 +10,7 @@ import { siteName } from '@/lib/site'
  * "Play ↗ Down the Tubes on PBS KIDS (opens in new tab)". With no site name known, "on …" is left out.
  * A click is the `card_clicked` event (round 14); `where` says which list the card is in. Right after it,
  * `trackGameOpened` sends `second_game_opened` if this is the second different game the browser has opened (round 20).
- * `card` (round 26) is given by a card in the quiet layout that can show the nudge when the visitor comes back.
+ * `card` (round 26) is given by a card that can show the nudge when the visitor comes back.
  */
 export function GameLink({
   game,

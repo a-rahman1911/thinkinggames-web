@@ -199,6 +199,14 @@ export const teacherMoments = <M extends { games?: GameFacts[] | null }>(
     games: (m.games || []).filter((g) => shownTo(g, 'teachers')).map((g) => resolve(g as MomentGame<M>, 'teachers')),
   }))
 
+/** Teachers search results: the moments a game is in, "Good for morning warm-up · early finishers". */
+export const goodFor = (moments: { title: string; games: { _id: string }[] }[], g: { _id: string }): string =>
+  'Good for ' +
+  moments
+    .filter((m) => m.games.some((x) => x._id === g._id))
+    .map((m) => m.title.toLowerCase())
+    .join(' · ')
+
 export type FacetKey = 'grade' | 'minutes' | 'feel' | 'age' | 'skill' | 'when' | 'feelsLike' | 'also'
 
 /** The filter values a resolved game matches for one filter group. The views compare against these. */

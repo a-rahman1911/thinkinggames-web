@@ -7,9 +7,9 @@ import type { SavedListData } from '../saved/load'
 import { useMedia } from '../useMedia'
 import { CountLine } from './CountLine'
 import { NoMatches } from './NoMatches'
-import { QuietCards } from './QuietCards'
-import { FiltersToggle, QuietPanel, ticked } from './QuietFilters'
-import { QuietPage } from './QuietPage'
+import { FilterPanel, FiltersToggle, ticked } from './FilterPanel'
+import { SearchCards } from './SearchCards'
+import { SearchPage } from './SearchPage'
 import { SearchTop } from './SearchTop'
 import { useParentsGames } from './useParentsGames'
 import { useRowFit } from './useRowFit'
@@ -17,7 +17,7 @@ import { notePageLayout } from '@/lib/analytics'
 import { ABOVE_PHONE } from '@/lib/breakpoints'
 import type { ParentsData } from '@/sanity/types'
 
-/** The Parents page in "Search in the middle" (round 28). The games, filters and events are those of ./QuietParents.tsx. */
+/** The Parents page in "Search in the middle" (round 28). The games, filters and events are those of ../ParentsView.tsx. */
 export function SearchParents({ data, savedList, ideas }: { data: ParentsData; savedList?: SavedListData; ideas?: IdeasForPage }) {
   const { page } = data
   notePageLayout('parents', 'searchFirst')
@@ -30,7 +30,7 @@ export function SearchParents({ data, savedList, ideas }: { data: ParentsData; s
   const ages = filters.groups.find((g) => g.key === 'age')
 
   return (
-    <QuietPage audience="parents" searchFirst ideas={ideas} brands={data.brands} savedList={savedList} games={games} nudged={nudged}>
+    <SearchPage audience="parents" ideas={ideas} brands={data.brands} savedList={savedList} games={games} nudged={nudged}>
       <SearchTop audience="parents" page={page} steps={canSave && !q} visit={visit} listed={listed} query={query} onQuery={onQuery}>
         <div ref={rowRef} className="q-tabs" role="group" aria-label="Filter the games">
           {ages?.options.map((o) => {
@@ -46,9 +46,9 @@ export function SearchParents({ data, savedList, ideas }: { data: ParentsData; s
       </SearchTop>
 
       <main className="wrap q-main">
-        <QuietPanel
+        <FilterPanel
           {...filters}
-          everyWidth
+          side
           open={panelOpen}
           close={() => setPanelOpen(false)}
           toggleRef={toggleRef}
@@ -61,7 +61,7 @@ export function SearchParents({ data, savedList, ideas }: { data: ParentsData; s
           </div>
           <h2 className="sr-only">Games</h2>
           {results.length ? (
-            <QuietCards
+            <SearchCards
               games={results}
               where={{ audience: 'parents', surface: 'library' }}
               place="parents"
@@ -69,9 +69,7 @@ export function SearchParents({ data, savedList, ideas }: { data: ParentsData; s
               canSave={canSave}
               nudged={nudged}
               challenge={page?.challenge}
-              audience="parents"
               wide={wide}
-              large
             />
           ) : (
             <NoMatches text={page?.emptyText} clear={clearAll} />
@@ -79,6 +77,6 @@ export function SearchParents({ data, savedList, ideas }: { data: ParentsData; s
           <BackToTop />
         </div>
       </main>
-    </QuietPage>
+    </SearchPage>
   )
 }
