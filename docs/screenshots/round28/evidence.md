@@ -20,6 +20,10 @@ Screenshots, at 2x, phone 390×740 and computer 1366×768: `{parents,teachers}-{
 - **Headline twice as long** at 360, 768 and 1366px: wraps, clear of the box.
 - **Events** (`?analytics=debug`): `layout: search_first`, no `steps`; an age button and the panel's option send the same `filter_applied`; a tab sends `moment_opened`, nothing on arrival.
 
+## The bar on narrow phones, every layout with "Send to yourself"
+
+"Search in the middle", "Quiet line" and "Games first" with the steps on; both pages; 2 and 12 games on the list; with and without a share sheet. Before (the last two, as on `main`): "Send to yourself" ended at 365px (2 games) or 371px (12 games) on a 360px screen. Now, at 360, 375 and 389px, both parts are inside the bar and the bar is inside the screen, each part is 44px high and the bar still 60px. At 390, 414 and 1366px the bar is the same as before to the pixel (60 pairs).
+
 ## Picture weight, phone (390×740), first load, no scrolling
 
 | | Games first | Search in the middle, 2x screen | 3x screen |

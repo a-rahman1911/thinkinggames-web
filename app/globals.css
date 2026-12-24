@@ -726,6 +726,11 @@ body:has(.consent-wide) .to-top-track{display:none}
   .quiet .cards{grid-template-columns:minmax(0,1fr)}
   .saved-tray-quiet>div{padding:8px 8px 8px 14px}
 }
+/* The bar on narrow phones: the count wraps, so "Send to yourself" stays on the screen */
+@media (max-width:389px){
+  .saved-tray-quiet .saved-count{min-width:0;padding:2px;white-space:normal;text-align:left;line-height:1.2}
+  .saved-tray-quiet .saved-send{flex:none}
+}
 /* ---- end quiet line ---- */
 
 /* ---- Search in the middle (round 28, Studio's "Page layout"; components/quiet, Search*.tsx). Remove this whole block to
@@ -784,10 +789,5 @@ html:has(.search-first){scrollbar-gutter:stable}
   .search-first .cards{gap:28px 12px}
   .search-first .q-card .thumb,.search-first .challenge-card .thumb{border-radius:16px}
   .search-first .card-actions{flex-direction:column;align-items:stretch;gap:8px}
-}
-/* The bar on narrow phones: the count takes two lines, so "Send to yourself" stays on the screen */
-@media (max-width:389px){
-  .search-first .saved-tray-quiet .saved-count{min-width:0;padding:2px;white-space:normal;text-align:left;line-height:1.2}
-  .search-first .saved-tray-quiet .saved-send{flex:none}
 }
 /* ---- end search in the middle ---- */

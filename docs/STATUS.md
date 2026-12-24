@@ -30,7 +30,7 @@ Running record of what is done, what is open, and decisions made. Updated in eac
   - **Events:** `layout: 'search_first'`. No new ones.
   - **Pictures:** `LargeGameImage` offers 360, 560 and 760px, and the browser picks. The first four are not lazy: two rows on phones, one on computers, because the server does not know the width.
   - **Code:** `components/quiet/SearchParents.tsx`, `SearchTeachers.tsx`, `SearchTop.tsx`. What the views share with Quiet line was moved out of its two views, with the same HTML as before (`useParentsGames.ts`, `useTeachersGames.ts`, `QuietPage.tsx`, `QuietCards.tsx`, `CountLine.tsx` and others).
-  - **Known, not changed:** in Quiet line, at 360px, "Send to yourself" in the bar runs about 5px off the screen. The new layout wraps the count instead.
+  - **The bar on narrow phones, in every layout that has "Send to yourself"** (this one, "Quiet line", and "Games first" with the steps on; asked for by the owner on the pull request): up to 389px the count wraps to two lines, so "Send to yourself" no longer runs off the screen. One rule, in the shared `.saved-tray-quiet` styles. This is live for visitors as soon as it is merged, because both pages use "Games first" with the steps on. From 390px nothing changes.
   - **Checks:** typecheck, tests (254) and `next build` pass. Details, picture weights and screenshots: `docs/screenshots/round28/evidence.md`.
   - **Not checked:** a real phone, Safari, a screen reader, the new value inside Studio.
 - 2026-12-22, round 27, **the steps and the nudge in "Games first", and a switch for the footer statement.** From brief R27. **Nothing changes for visitors until the owner turns a switch on in Studio.** Nothing was written to the production dataset.
