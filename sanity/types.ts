@@ -26,7 +26,7 @@ export type Challenge = {
 
 type Hero = { headline?: string; highlight?: string; subline?: string; seo?: Seo }
 
-export type Settings = { missionLabel?: string; mission?: string; missionHighlight?: string; showMission?: boolean | null; footerLinks?: Link[] } | null
+export type Settings = { mission?: string; missionHighlight?: string; showMission?: boolean | null; footerLinks?: Link[] } | null
 
 /** The welcome pop-up on `/` (the "homePage" document). */
 export type WelcomePopup = {

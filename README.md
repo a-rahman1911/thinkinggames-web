@@ -35,7 +35,7 @@ Open http://localhost:3000 and http://localhost:3000/studio. The first time you 
 ## How content flows
 | Studio | Shows up on |
 |---|---|
-| Site settings | Footer mission text and links (all pages). "Show the footer statement" off hides the small orange line and the large statement; empty = on (round 27) |
+| Site settings | Footer mission text and links (all pages). The statement sits beside the logo (round 30). "Show the footer statement" off hides it; empty = on |
 | Welcome pop-up | The small label above the headline, headline, highlight word, intro, the two choices, the note, and the on/off switch |
 | Teachers page | Headline, search placeholder, **Page layout** (classic: the Challenge band above the games; games first: the Challenge as the last row after the moments; steps as one line, steps are the header and search in the middle: see below; empty = classic), Challenge banner, which moment opens first; SEO (title, description, share picture). The headline and highlight are also drawn on the Teachers share picture |
 | Parents page | Headline, **Page layout** (classic: the Challenge band above the games; games first: the Challenge as one card in the grid, after the 6th game from 641px and after the 4th on phones, not shown during a search; steps as one line, steps are the header and search in the middle: see below; empty = classic), Challenge banner, empty-results message; SEO (title, description, share picture). The headline and highlight are also drawn on the Parents share picture (used by `/` too) |

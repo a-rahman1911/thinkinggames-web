@@ -223,14 +223,15 @@ const siteSettings = defineType({
       name: 'missionLabel',
       title: 'Footer label',
       type: 'string',
-      description: 'The small orange line above the footer statement, on every page.',
+      description: 'Not shown on the site since round 30: the statement sits beside the logo, with no line above it.',
+      hidden: true,
     }),
     defineField({
       name: 'mission',
       title: 'Footer statement',
       type: 'text',
       rows: 3,
-      description: 'The large headline in the footer, on every page.',
+      description: 'The sentence beside the logo in the footer, on every page. Keep it to about 65 characters: a longer one makes the footer taller.',
     }),
     defineField({
       name: 'missionHighlight',
@@ -244,7 +245,7 @@ const siteSettings = defineType({
       title: 'Show the footer statement',
       type: 'boolean',
       initialValue: true,
-      description: 'The small orange line and the large statement at the bottom of every page. Off hides both and keeps the texts.',
+      description: 'The sentence beside the logo at the bottom of every page. Off hides it and keeps the text.',
     }),
     defineField({ name: 'footerLinks', type: 'array', of: [defineArrayMember({ type: 'link' })] }),
     // Saved list (test, round 8). No initial value: missing or false means off. See "Saved list" in docs/STATUS.md.

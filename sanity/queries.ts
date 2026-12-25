@@ -22,7 +22,7 @@ const brands = (audience: 'Teachers' | 'Parents') => groq`
     | order(${audience.toLowerCase()}Order asc, name asc){ _id, name, url, logo }
 `
 
-export const settingsQuery = groq`*[_type == "siteSettings"][0]{ missionLabel, mission, missionHighlight, showMission, footerLinks[]{label, url} }`
+export const settingsQuery = groq`*[_type == "siteSettings"][0]{ mission, missionHighlight, showMission, footerLinks[]{label, url} }`
 
 // The welcome pop-up on "/". The document type and id are still "homePage", from when this was the home page.
 export const welcomeQuery = groq`*[_type == "homePage"][0]{ enabled, label, headline, highlight, subline, panels[]{persona, eyebrow, title, cta}, note }`
