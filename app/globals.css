@@ -279,16 +279,19 @@ body:has(.welcome-backdrop){overflow:hidden}
 body:has(> .ftr){display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 .page{flex:1 0 auto}
 .ftr{flex-shrink:0;background:var(--ink);color:#fff}
-.ftr-mission{display:flex;flex-direction:column;gap:12px;padding-block:clamp(40px,5vw,64px)}
-.ftr-label{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--orange)}
-.ftr-mission p{margin:0;font-size:clamp(26px,3.4vw,44px);line-height:1.12;font-weight:800;letter-spacing:-.02em;max-width:900px;text-wrap:balance}
-.ftr-mission p .accent{color:var(--orange)}
-.ftr-bar{border-top:1px solid var(--line-dark)}
-/* Round 27: the statement above is switched off */
-.ftr-bar.alone{border-top:0}
 .ftr-bar .wrap{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;align-items:center;padding-block:24px;font-size:14px}
 .ftr-bar img{height:100px;width:auto}
 .ftr-bar nav{display:flex;flex-wrap:wrap;gap:24px}
+/* Round 30: the statement beside the logo. Sized to fit the height the logo and links already have: two lines on
+   computers, the links in a column from 641 to 900px, three or four lines on phones. */
+.ftr-statement{flex:1 1 0;min-width:0;font-size:clamp(20px,2.3vw,28px);line-height:1.15;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+.ftr-statement .accent{color:var(--orange)}
+@media (min-width:641px){
+  .has-statement .wrap{flex-wrap:nowrap;gap:clamp(24px,3.2vw,40px)}
+  .has-statement :is(.ftr-logo,nav){flex:none}
+  .ftr-statement{max-width:18.5em;margin-right:auto}
+}
+@media (min-width:641px) and (max-width:900px){.has-statement nav{flex-direction:column;align-items:flex-start;gap:12px}}
 .ftr a{color:#fff;text-decoration:none}.ftr a:hover{color:var(--orange)}
 /* Round 16: the logo is a link to the top of the page (components/FooterLogo.tsx). A block the size of the image,
    so the row measures as before; its ring is the one the footer links have. */
@@ -348,7 +351,17 @@ body:has(> .ftr){display:flex;flex-direction:column;min-height:100vh;min-height:
   /* Footer */
   .ftr-bar img{height:72px}
   .ftr-bar nav{gap:16px}
+  .has-statement .wrap{column-gap:16px}
+  .has-statement nav{flex:1 1 100%}
+  .ftr-statement{font-size:clamp(16px,4.6vw,18px);line-height:1.1}
   .ftr-bar nav a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+}
+/* Larger phones: from about 411px the logo and the three links share one row, 120px high. With the statement the links go
+   under it, both beside the logo, in the same 120px. */
+@media (min-width:411px) and (max-width:640px){
+  .has-statement .wrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 16px;padding-block:20px}
+  .has-statement .ftr-logo{grid-row:1/3}
+  .ftr-statement{font-size:clamp(15px,3.6vw,16px)}
 }
 /* Below 390px the 28px logo (144px wide) and the two pills (188px) don't fit on one row inside the
    20px gutters. Tighten the gap and shrink the logo. */
